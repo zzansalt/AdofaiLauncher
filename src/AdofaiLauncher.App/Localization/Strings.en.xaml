@@ -1,0 +1,167 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Sidebar & Shell -->
+    <sys:String x:Key="AppSubtitle">ADOFAI Mod &amp; Map Launcher</sys:String>
+    <sys:String x:Key="NavHome">Home</sys:String>
+    <sys:String x:Key="NavMods">Mods</sys:String>
+    <sys:String x:Key="NavMaps">Maps</sys:String>
+    <sys:String x:Key="NavInstances">Instances</sys:String>
+    <sys:String x:Key="NavPlay">Play</sys:String>
+    <sys:String x:Key="NavSettings">Settings</sys:String>
+    <sys:String x:Key="ThemeLight">Light Mode</sys:String>
+    <sys:String x:Key="ThemeDark">Dark Mode</sys:String>
+    <sys:String x:Key="TipMinimize">Minimize</sys:String>
+    <sys:String x:Key="TipMaxRestore">Maximize / Restore</sys:String>
+    <sys:String x:Key="TipClose">Close</sys:String>
+    <sys:String x:Key="BtnDismiss">Dismiss</sys:String>
+
+    <!-- Home -->
+    <sys:String x:Key="HomeTitle">Home</sys:String>
+    <sys:String x:Key="HomeSubtitle">Manage ADOFAI mods, custom maps, and instances in one place</sys:String>
+    <sys:String x:Key="QuickModsDesc">Inspect and manage installed mods</sys:String>
+    <sys:String x:Key="QuickMapsDesc">Search TUF maps or import ZIP</sys:String>
+    <sys:String x:Key="QuickInstancesDesc">Isolate and switch mod setups</sys:String>
+    <sys:String x:Key="QuickPlayDesc">Game path and launcher logs</sys:String>
+    <sys:String x:Key="RecentInstancesTitle">Recent Instances</sys:String>
+    <sys:String x:Key="RecentMapsTitle">Recently Installed Maps</sys:String>
+    <sys:String x:Key="LinkViewAll">View all ›</sys:String>
+    <sys:String x:Key="LinkViewLogs">View logs ›</sys:String>
+    <sys:String x:Key="BtnLaunchInstance">▶  Launch</sys:String>
+    <sys:String x:Key="BtnLaunchShort">▶ Play</sys:String>
+    <sys:String x:Key="EmptyMapsTitle">No maps installed yet</sys:String>
+    <sys:String x:Key="EmptyMapsSubtitle">Search TUF or import an external ZIP to add custom levels</sys:String>
+    <sys:String x:Key="BtnBrowseMaps">Browse Maps</sys:String>
+    <sys:String x:Key="GameStatusTitle">Game Status</sys:String>
+    <sys:String x:Key="GameStatusRunning">ADOFAI is currently running</sys:String>
+    <sys:String x:Key="GameStatusIdle">Game is not running</sys:String>
+    <sys:String x:Key="BtnLaunchGame">▶  Launch Game</sys:String>
+    <sys:String x:Key="BtnStopGame">■  Stop Game</sys:String>
+    <sys:String x:Key="ActiveInstanceFormat">Active Instance: {0}</sys:String>
+    <sys:String x:Key="UpdatesTitle">Updates</sys:String>
+    <sys:String x:Key="UpdateAvailableBadge">Update available</sys:String>
+    <sys:String x:Key="CurrentVersionFormat">Current version v{0}</sys:String>
+    <sys:String x:Key="BtnCheckUpdates">Check for Updates</sys:String>
+    <sys:String x:Key="BtnApplyUpdate">Install &amp; Restart</sys:String>
+    <sys:String x:Key="RecentActivityTitle">Recent Activity</sys:String>
+
+    <!-- Mods -->
+    <sys:String x:Key="ModsTitle">Mods</sys:String>
+    <sys:String x:Key="ModsSubtitle">Auto-detects UMM status and lets you install, update, toggle, or remove mods with creator &amp; source info</sys:String>
+    <sys:String x:Key="BtnImportModZip">+ Import Mod ZIP</sys:String>
+    <sys:String x:Key="UmmInstalledBadge">Installed</sys:String>
+    <sys:String x:Key="UmmNotInstalledBadge">Not Installed</sys:String>
+    <sys:String x:Key="BtnInstallUmm">Install UMM</sys:String>
+    <sys:String x:Key="BtnInstallBridge">Install Map Bridge</sys:String>
+    <sys:String x:Key="BtnReinstallBridge">Reinstall Map Bridge</sys:String>
+    <sys:String x:Key="BtnUpdate">Update</sys:String>
+    <sys:String x:Key="BtnUninstall">Uninstall</sys:String>
+    <sys:String x:Key="BtnRefresh">Refresh</sys:String>
+    <sys:String x:Key="InstalledModsTitle">Installed Mods</sys:String>
+    <sys:String x:Key="ModCatalogTitle">Mod Catalog</sys:String>
+    <sys:String x:Key="ModSearchPlaceholder">Search mods by name or author</sys:String>
+    <sys:String x:Key="ModActiveLabel">● Active</sys:String>
+    <sys:String x:Key="ModDisabledLabel">○ Disabled</sys:String>
+    <sys:String x:Key="BtnInstall">Install</sys:String>
+    <sys:String x:Key="BtnDelete">Delete</sys:String>
+    <sys:String x:Key="LabelAuthorPrefix">Author: </sys:String>
+    <sys:String x:Key="LabelSourcePrefix"> · Source: </sys:String>
+    <sys:String x:Key="LabelArtistPrefix">Artist: </sys:String>
+    <sys:String x:Key="LabelCreatorPrefix"> · Charter: </sys:String>
+    <sys:String x:Key="LabelUpdatePrefix">Update v</sys:String>
+    <sys:String x:Key="LabelModsCountFormat">{0} mods</sys:String>
+
+    <!-- Maps -->
+    <sys:String x:Key="MapsTitle">Maps</sys:String>
+    <sys:String x:Key="MapsSubtitle">Search and install TUF levels, import external ZIPs, manage favorites, and launch maps directly</sys:String>
+    <sys:String x:Key="BtnImportMapZip">+ Import Map ZIP</sys:String>
+    <sys:String x:Key="TufSearchTitle">Search TUF Maps</sys:String>
+    <sys:String x:Key="TufSearchPlaceholder">Search by song, artist, or charter</sys:String>
+    <sys:String x:Key="BtnSearch">Search</sys:String>
+    <sys:String x:Key="LabelDifficulty">Difficulty</sys:String>
+    <sys:String x:Key="LabelSort">Sort</sys:String>
+    <sys:String x:Key="BtnPrevPage">◀ Prev</sys:String>
+    <sys:String x:Key="BtnNextPage">Next ▶</sys:String>
+    <sys:String x:Key="TufEmptyHint">Enter a keyword or click Search to browse TUF maps</sys:String>
+    <sys:String x:Key="InstalledMapsTitle">Installed Maps</sys:String>
+    <sys:String x:Key="InstalledMapSearchPlaceholder">Search installed maps</sys:String>
+    <sys:String x:Key="CheckFavoritesOnly">Favorites only</sys:String>
+    <sys:String x:Key="InstalledMapsEmpty">No installed maps</sys:String>
+    <sys:String x:Key="BtnPlay">Play</sys:String>
+    <sys:String x:Key="SortNewest">Newest</sys:String>
+    <sys:String x:Key="SortLikes">Most Liked</sys:String>
+    <sys:String x:Key="SortClears">Most Cleared</sys:String>
+    <sys:String x:Key="SortDiffDesc">Hardest First</sys:String>
+    <sys:String x:Key="SortDiffAsc">Easiest First</sys:String>
+    <sys:String x:Key="PageFormat">Page {0} / {1} ({2:N0} total)</sys:String>
+    <sys:String x:Key="PageSimpleFormat">Page {0}</sys:String>
+
+    <!-- Instances -->
+    <sys:String x:Key="InstancesTitle">Instances</sys:String>
+    <sys:String x:Key="InstancesSubtitle">Switch between separate mod setups and settings without duplicating the game</sys:String>
+    <sys:String x:Key="InstanceListTitle">Instance List</sys:String>
+    <sys:String x:Key="InstanceSearchPlaceholder">Search instances</sys:String>
+    <sys:String x:Key="BtnCreateInstance">+ New</sys:String>
+    <sys:String x:Key="InstanceConfigTitle">Selected Instance</sys:String>
+    <sys:String x:Key="BtnClone">Clone</sys:String>
+    <sys:String x:Key="BtnSwitch">Switch</sys:String>
+    <sys:String x:Key="BtnSwitchLaunch">▶ Switch &amp; Play</sys:String>
+    <sys:String x:Key="LabelInstanceName">Instance Name</sys:String>
+    <sys:String x:Key="LabelLaunchArgs">Launch Arguments</sys:String>
+    <sys:String x:Key="LabelNotes">Notes</sys:String>
+    <sys:String x:Key="LabelInstanceMods">Included Mods &amp; Active State</sys:String>
+    <sys:String x:Key="CheckInclude">Include</sys:String>
+    <sys:String x:Key="CheckEnabled">Enabled</sys:String>
+    <sys:String x:Key="BtnSaveConfig">Save Config</sys:String>
+
+    <!-- Play & Logs -->
+    <sys:String x:Key="PlayTitle">Play</sys:String>
+    <sys:String x:Key="PlaySubtitle">Verify your ADOFAI installation path, launch the game, and inspect launcher logs</sys:String>
+    <sys:String x:Key="BtnLaunchAdofai">▶  Launch ADOFAI</sys:String>
+    <sys:String x:Key="GamePathTitle">Game Installation Path</sys:String>
+    <sys:String x:Key="BtnBrowse">Browse</sys:String>
+    <sys:String x:Key="BtnAutoDetect">Auto-Detect</sys:String>
+    <sys:String x:Key="BtnSavePath">Save Path</sys:String>
+    <sys:String x:Key="LauncherLogsTitle">Launcher Logs</sys:String>
+    <sys:String x:Key="BtnOpenFolder">Open Folder</sys:String>
+
+    <!-- Settings -->
+    <sys:String x:Key="SettingsTitle">Settings</sys:String>
+    <sys:String x:Key="SettingsSubtitle">Configure language, appearance, external endpoints, backups, and launcher updates</sys:String>
+    <sys:String x:Key="GeneralSettingsTitle">Language &amp; General</sys:String>
+    <sys:String x:Key="LabelLanguage">Language</sys:String>
+    <sys:String x:Key="LabelTheme">Theme</sys:String>
+    <sys:String x:Key="LabelModCatalogUrl">Mod Catalog JSON URL (leave blank to use built-in catalog)</sys:String>
+    <sys:String x:Key="LabelTufApiUrl">TUF API URL</sys:String>
+    <sys:String x:Key="LabelMapArgsTemplate">Map Launch Arguments Template (optional, replaces {path})</sys:String>
+    <sys:String x:Key="LabelUpdateRepoUrl">Update Repository URL</sys:String>
+    <sys:String x:Key="BtnSaveSettings">Save Settings</sys:String>
+    <sys:String x:Key="BackupTitle">Backup &amp; Restore</sys:String>
+    <sys:String x:Key="BackupSubtitle">Export or safely restore settings, instances, mods, and maps as a single verified ZIP archive</sys:String>
+    <sys:String x:Key="BtnExportBackup">Export Backup ZIP</sys:String>
+    <sys:String x:Key="BtnRestoreBackup">Restore Backup ZIP</sys:String>
+    <sys:String x:Key="DataPathFormat">Data Path: {0}</sys:String>
+    <sys:String x:Key="LauncherUpdatesTitle">Launcher Updates</sys:String>
+
+    <!-- Chart Picker & Dialogs -->
+    <sys:String x:Key="ChartPickerTitle">Select Map File</sys:String>
+    <sys:String x:Key="ChartPickerSubtitle">Multiple .adofai files were found in this map folder. Choose which file to open.</sys:String>
+    <sys:String x:Key="BadgeDefault">Default</sys:String>
+    <sys:String x:Key="BtnCancel">Cancel</sys:String>
+    <sys:String x:Key="ConfirmUninstallUmmTitle">Uninstall UMM</sys:String>
+    <sys:String x:Key="ConfirmUninstallUmmBody">Are you sure you want to uninstall UMM?&#10;Original game files and your Mods folder will be preserved.</sys:String>
+    <sys:String x:Key="ConfirmDeleteModTitle">Delete Mod</sys:String>
+    <sys:String x:Key="ConfirmDeleteModBody">Are you sure you want to delete '{0}'?</sys:String>
+    <sys:String x:Key="ConfirmDeleteMapTitle">Delete Map</sys:String>
+    <sys:String x:Key="ConfirmDeleteMapBody">Are you sure you want to delete '{0}'?</sys:String>
+    <sys:String x:Key="ConfirmDeleteInstanceTitle">Delete Instance</sys:String>
+    <sys:String x:Key="ConfirmDeleteInstanceBody">Are you sure you want to delete '{0}'?&#10;Other instances and original game files will not be affected.</sys:String>
+    <sys:String x:Key="ConfirmBridgeTitle">Install Map Bridge Mod</sys:String>
+    <sys:String x:Key="ConfirmBridgeBody">To open maps directly inside ADOFAI, 'AdofaiLauncher Map Bridge' needs to be installed.&#10;Install it now and launch the map?</sys:String>
+    <sys:String x:Key="UpdatePopupTitle">Update Available</sys:String>
+    <sys:String x:Key="UpdatePopupBody">A new version (v{0}) is available.&#10;Download and restart the launcher now?</sys:String>
+    <sys:String x:Key="ThemeSwitchFormat">Switch Theme ({0})</sys:String>
+    <sys:String x:Key="ToastSettingsSaved">Settings saved</sys:String>
+    <sys:String x:Key="ToastLanguageChanged">Language changed to English</sys:String>
+</ResourceDictionary>

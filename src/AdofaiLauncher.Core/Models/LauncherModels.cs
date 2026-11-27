@@ -1,0 +1,241 @@
+namespace AdofaiLauncher.Core.Models;
+
+public static class SchemaVersions
+{
+    public const int CurrentSettings = 1;
+    public const int CurrentModsMetadata = 1;
+    public const int CurrentMapsMetadata = 1;
+    public const int CurrentInstances = 1;
+    public const int CurrentBackup = 1;
+}
+
+public sealed class LauncherSettings
+{
+    public const string DefaultUpdateRepositoryUrl = "https://github.com/zzansalt/AdofaiLauncher";
+
+    public int SchemaVersion { get; set; } = SchemaVersions.CurrentSettings;
+    public string GamePath { get; set; } = string.Empty;
+    public string? ActiveInstanceId { get; set; }
+    public string ModCatalogUrl { get; set; } = string.Empty;
+    public string TufApiBaseUrl { get; set; } = "https://api.tuforums.com/v2/database/levels";
+    public string UpdateRepositoryUrl { get; set; } = DefaultUpdateRepositoryUrl;
+    public string MapLaunchArgumentsTemplate { get; set; } = string.Empty;
+    public bool IsDarkTheme { get; set; } = false;
+    public string Language { get; set; } = "en";
+    public DevEnvironmentConfig Dev { get; set; } = new();
+}
+
+public sealed class DevEnvironmentConfig
+{
+    public string ProjectPath { get; set; } = string.Empty;
+    public string BuildCommand { get; set; } = "dotnet build -c Debug";
+    public string DeployOutputPath { get; set; } = string.Empty;
+    public string TargetModFolderName { get; set; } = string.Empty;
+    public string LaunchArguments { get; set; } = string.Empty;
+    public bool AutoRestartOnBuild { get; set; } = true;
+}
+
+public sealed record DownloadProgress(
+    string OperationName,
+    long BytesReceived,
+    long? TotalBytes,
+    string StatusMessage,
+    bool IsError = false)
+{
+    public double Percentage => TotalBytes is > 0
+        ? Math.Clamp((double)BytesReceived / TotalBytes.Value * 100.0, 0.0, 100.0)
+        : 0.0;
+
+    public bool IsIndeterminate => TotalBytes is null or <= 0;
+}
+
+public sealed record OperationResult(bool Success, string Message, string? ErrorDetail = null)
+{
+    public static OperationResult Ok(string message) => new(true, message);
+    public static OperationResult Fail(string message, string? detail = null) => new(false, message, detail);
+}
+
+public sealed record OperationResult<T>(bool Success, T? Data, string Message, string? ErrorDetail = null)
+{
+    public static OperationResult<T> Ok(T data, string message) => new(true, data, message);
+    public static OperationResult<T> Fail(string message, string? detail = null) => new(false, default, message, detail);
+}
+
+public sealed record GamePathValidationResult(
+    bool IsValid,
+    string NormalizedPath,
+    string? ExecutablePath,
+    string? DataDirectoryPath,
+    string Message);
+
+public enum ModLoaderState
+{
+    NotInstalled,
+    Installed,
+    Partial
+}
+
+public sealed record ModLoaderStatus(
+    ModLoaderState State,
+    string? InstalledVersion,
+    string ModsDirectoryPath,
+    string Message);
+
+public sealed class ModCatalogItem
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Version { get; set; } = string.Empty;
+    public string Author { get; set; } = string.Empty;
+    public string SourceName { get; set; } = string.Empty;
+    public string SourceUrl { get; set; } = string.Empty;
+    public string DownloadUrl { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public List<string> Tags { get; set; } = [];
+}
+
+public sealed class ModCatalogDocument
+{
+    public int SchemaVersion { get; set; } = 1;
+    public List<ModCatalogItem> Mods { get; set; } = [];
+}
+
+public sealed class InstalledModRecord
+{
+    public string Id { get; set; } = string.Empty;
+    public string FolderName { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public string Version { get; set; } = string.Empty;
+    public string Author { get; set; } = string.Empty;
+    public string SourceName { get; set; } = string.Empty;
+    public string SourceUrl { get; set; } = string.Empty;
+    public string DownloadUrl { get; set; } = string.Empty;
+    public DateTimeOffset InstalledAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class ModsMetadataDocument
+{
+    public int SchemaVersion { get; set; } = SchemaVersions.CurrentModsMetadata;
+    public List<InstalledModRecord> Mods { get; set; } = [];
+}
+
+public sealed class InstalledModView
+{
+    public string Id { get; set; } = string.Empty;
+    public string FolderName { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public string Version { get; set; } = string.Empty;
+    public string Author { get; set; } = string.Empty;
+    public string SourceName { get; set; } = string.Empty;
+    public string SourceUrl { get; set; } = string.Empty;
+    public bool IsEnabled { get; set; }
+    public bool IsManagedByLauncher { get; set; }
+    public string? AvailableUpdateVersion { get; set; }
+    public ModCatalogItem? CatalogEntry { get; set; }
+}
+
+public sealed class TufSearchFilter
+{
+    public string Query { get; set; } = string.Empty;
+    public string Difficulty { get; set; } = string.Empty;
+    public string MinDifficulty { get; set; } = string.Empty;
+    public string MaxDifficulty { get; set; } = string.Empty;
+    public string SortBy { get; set; } = "RECENT_DESC";
+    public int Limit { get; set; } = 20;
+    public int Offset { get; set; } = 0;
+}
+
+public sealed class TufSearchPage
+{
+    public IReadOnlyList<TufMapItem> Items { get; init; } = [];
+    public int TotalCount { get; init; }
+    public bool HasMore { get; init; }
+}
+
+public sealed class TufMapItem
+{
+    public string Id { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Artist { get; set; } = string.Empty;
+    public string Author { get; set; } = string.Empty;
+    public string Difficulty { get; set; } = string.Empty;
+    public string SourceName { get; set; } = "TUF";
+    public string SourceUrl { get; set; } = string.Empty;
+    public string DownloadUrl { get; set; } = string.Empty;
+    public int DownloadCount { get; set; }
+    public int Likes { get; set; }
+}
+
+public sealed class InstalledMapRecord
+{
+    public string Id { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Artist { get; set; } = string.Empty;
+    public string Author { get; set; } = string.Empty;
+    public string Difficulty { get; set; } = string.Empty;
+    public string SourceName { get; set; } = string.Empty;
+    public string SourceUrl { get; set; } = string.Empty;
+    public bool IsFavorite { get; set; }
+    public string FolderName { get; set; } = string.Empty;
+    public string RelativeEntryFile { get; set; } = string.Empty;
+    public DateTimeOffset InstalledAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class MapsMetadataDocument
+{
+    public int SchemaVersion { get; set; } = SchemaVersions.CurrentMapsMetadata;
+    public List<InstalledMapRecord> Maps { get; set; } = [];
+}
+
+public sealed record MapChartFile(
+    string RelativePath,
+    string FileName,
+    string SongTitle,
+    string Author,
+    bool IsPrimary);
+
+public sealed record PendingMapLaunch(
+    string Path,
+    string Title,
+    DateTimeOffset RequestedAtUtc);
+
+public sealed class InstanceSummary
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class InstancesIndexDocument
+{
+    public int SchemaVersion { get; set; } = SchemaVersions.CurrentInstances;
+    public List<InstanceSummary> Instances { get; set; } = [];
+}
+
+public sealed class InstanceModEntry
+{
+    public string ModId { get; set; } = string.Empty;
+    public string FolderName { get; set; } = string.Empty;
+    public bool Enabled { get; set; } = true;
+}
+
+public sealed class InstanceConfig
+{
+    public int SchemaVersion { get; set; } = SchemaVersions.CurrentInstances;
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string LaunchArguments { get; set; } = string.Empty;
+    public string Notes { get; set; } = string.Empty;
+    public List<InstanceModEntry> Mods { get; set; } = [];
+}
+
+public sealed class BackupManifest
+{
+    public int SchemaVersion { get; set; } = SchemaVersions.CurrentBackup;
+    public string AppVersion { get; set; } = "1.0.0";
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public List<string> IncludedSections { get; set; } = [];
+    public Dictionary<string, string> FileHashes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+public sealed record BuildRunResult(bool Success, int ExitCode, string Output, string Message);

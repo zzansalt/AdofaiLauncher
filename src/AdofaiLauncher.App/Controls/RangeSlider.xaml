@@ -1,0 +1,63 @@
+<UserControl x:Class="AdofaiLauncher.App.Controls.RangeSlider"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Height="24"
+             SizeChanged="RangeSlider_SizeChanged">
+    <UserControl.Resources>
+        <Style x:Key="RangeThumbSlider" TargetType="Slider">
+            <Setter Property="IsMoveToPointEnabled" Value="False" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center" Height="24">
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton IsHitTestVisible="False" Opacity="0" Focusable="False" />
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton IsHitTestVisible="False" Opacity="0" Focusable="False" />
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="16" Height="16" Cursor="Hand">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="ThumbCircle" Width="16" Height="16" CornerRadius="8"
+                                                        Background="White" BorderBrush="{StaticResource AccentBlue}" BorderThickness="2" />
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ThumbCircle" Property="BorderThickness" Value="3" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="TrackHost" VerticalAlignment="Center" Height="24">
+        <!-- Base Rail -->
+        <Border Height="5" CornerRadius="2.5" Background="{DynamicResource BorderSubtle}" VerticalAlignment="Center" Margin="8,0" />
+        <!-- Active Highlighted Range Between Lower and Upper Thumbs -->
+        <Canvas IsHitTestVisible="False" VerticalAlignment="Center" Height="5" Margin="8,0">
+            <Border x:Name="ActiveRangeBar" Height="5" CornerRadius="2.5" Background="{StaticResource AccentBlue}" />
+        </Canvas>
+        <!-- Lower & Upper Overlapping Thumbs -->
+        <Slider x:Name="LowerSlider" Style="{StaticResource RangeThumbSlider}"
+                Minimum="{Binding Minimum, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                Maximum="{Binding Maximum, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                TickFrequency="1" IsSnapToTickEnabled="True"
+                ValueChanged="LowerSlider_ValueChanged" />
+        <Slider x:Name="UpperSlider" Style="{StaticResource RangeThumbSlider}"
+                Minimum="{Binding Minimum, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                Maximum="{Binding Maximum, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                TickFrequency="1" IsSnapToTickEnabled="True"
+                ValueChanged="UpperSlider_ValueChanged" />
+    </Grid>
+</UserControl>

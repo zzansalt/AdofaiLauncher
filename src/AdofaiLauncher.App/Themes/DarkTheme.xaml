@@ -1,0 +1,41 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="CanvasBg" Color="#11151E" />
+    <SolidColorBrush x:Key="TopBarBg" Color="#171C28" />
+    <SolidColorBrush x:Key="CardBg" Color="#1B2130" />
+    <SolidColorBrush x:Key="CardSubtleBg" Color="#22293A" />
+    <SolidColorBrush x:Key="InputBg" Color="#141925" />
+    <SolidColorBrush x:Key="BorderSubtle" Color="#2A3347" />
+    <SolidColorBrush x:Key="BorderStrong" Color="#3B4763" />
+
+    <SolidColorBrush x:Key="TextPrimary" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="TextMuted" Color="#94A3B8" />
+
+    <SolidColorBrush x:Key="SecondaryBtnBg" Color="#252D40" />
+    <SolidColorBrush x:Key="SecondaryBtnHover" Color="#313B54" />
+    <SolidColorBrush x:Key="ListHoverBg" Color="#242C3F" />
+    <SolidColorBrush x:Key="ListSelectedBg" Color="#2B3A57" />
+
+    <SolidColorBrush x:Key="BadgeNeutralBg" Color="#263046" />
+    <SolidColorBrush x:Key="BadgeNeutralFg" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="BadgeUpdateBg" Color="#3E2E14" />
+    <SolidColorBrush x:Key="BadgeUpdateFg" Color="#FBBF24" />
+    <SolidColorBrush x:Key="ErrorBannerBg" Color="#3B1A20" />
+    <SolidColorBrush x:Key="ErrorBannerBorder" Color="#DC2626" />
+    <SolidColorBrush x:Key="ErrorBannerFg" Color="#FECACA" />
+
+    <SolidColorBrush x:Key="ConsoleBg" Color="#131722" />
+    <SolidColorBrush x:Key="ConsoleFg" Color="#E2E8F0" />
+
+    <SolidColorBrush x:Key="ScrollThumbBg" Color="#364158" />
+    <SolidColorBrush x:Key="ScrollThumbHover" Color="#4E5D7D" />
+
+    <SolidColorBrush x:Key="SidebarThemeBtnBg" Color="#2A3348" />
+    <SolidColorBrush x:Key="SidebarThemeBtnHover" Color="#36415C" />
+    <SolidColorBrush x:Key="SidebarThemeBtnFg" Color="#F1F5F9" />
+    <SolidColorBrush x:Key="SidebarThemeBtnBorder" Color="#3E4B68" />
+
+    <SolidColorBrush x:Key="ToastBg" Color="#273146" />
+    <SolidColorBrush x:Key="ToastFg" Color="#F8FAFC" />
+</ResourceDictionary>

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AdofaiLauncher.Core/AdofaiLauncher.Core.csproj" />
+    <Project Path="src/AdofaiLauncher.App/AdofaiLauncher.App.csproj" />
+    <Project Path="src/AdofaiLauncher.BridgeStub/AdofaiLauncher.BridgeStub.csproj" />
+    <Project Path="src/AdofaiLauncher.BridgeMod/AdofaiLauncherBridge.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AdofaiLauncher.Tests/AdofaiLauncher.Tests.csproj" />
+  </Folder>
+</Solution>

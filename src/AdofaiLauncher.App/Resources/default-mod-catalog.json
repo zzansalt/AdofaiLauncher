@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "mods": [
+    {
+      "id": "AdofaiTweaks",
+      "name": "AdofaiTweaks",
+      "version": "2.9.3",
+      "author": "PizzaLovers007",
+      "sourceName": "GitHub (PizzaLovers007/AdofaiTweaks)",
+      "sourceUrl": "https://github.com/PizzaLovers007/AdofaiTweaks",
+      "downloadUrl": "https://github.com/PizzaLovers007/AdofaiTweaks/releases/download/v2.9.3/AdofaiTweaks-2.9.3.zip",
+      "description": "Popular UMM utility mod providing hit error meter, planet/effect tweaks, and gameplay QOL options.",
+      "tags": ["utility", "gameplay", "visual"]
+    },
+    {
+      "id": "KeyViewer",
+      "name": "KeyViewer",
+      "version": "4.13.1",
+      "author": "c3nb / modlist-org",
+      "sourceName": "GitHub (modlist-org/KeyViewer)",
+      "sourceUrl": "https://github.com/modlist-org/KeyViewer",
+      "downloadUrl": "https://github.com/modlist-org/KeyViewer/releases/download/4.13.1/KeyViewer.zip",
+      "description": "Displays live key presses and KPS overlay during ADOFAI gameplay.",
+      "tags": ["overlay", "input"]
+    },
+    {
+      "id": "TUFHelper",
+      "name": "TUFHelper",
+      "version": "1.2.3",
+      "author": "fangshenghan",
+      "sourceName": "GitHub (fangshenghan/TUFHelper-Mod)",
+      "sourceUrl": "https://github.com/fangshenghan/TUFHelper-Mod",
+      "downloadUrl": "https://github.com/fangshenghan/TUFHelper-Mod/releases/download/v1.2.3/TUFHelper.v1.2.3.zip",
+      "description": "In-game helper mod integrating The Universal Forums (TUF) custom levels and ratings.",
+      "tags": ["tuf", "maps"]
+    },
+    {
+      "id": "Overlayer",
+      "name": "Overlayer (UMM)",
+      "version": "3.49.0",
+      "author": "c3nb / modlist-org",
+      "sourceName": "GitHub (modlist-org/Overlayer-Legacy)",
+      "sourceUrl": "https://github.com/modlist-org/Overlayer-Legacy",
+      "downloadUrl": "https://github.com/modlist-org/Overlayer-Legacy/releases/download/3.49.0/Overlayer.zip",
+      "description": "Customizable in-game overlay for accuracy, progress, and timing stats.",
+      "tags": ["overlay", "stats"]
+    },
+    {
+      "id": "LineKeyViewer",
+      "name": "LineKeyViewer",
+      "version": "1.0.2.0",
+      "author": "Jongye0l",
+      "sourceName": "GitHub (Jongye0l/LineKeyViewer)",
+      "sourceUrl": "https://github.com/Jongye0l/LineKeyViewer",
+      "downloadUrl": "https://github.com/Jongye0l/LineKeyViewer/releases/download/v1.0.2.0/LineKeyViewer.zip",
+      "description": "Horizontal line-style key input viewer mod for ADOFAI.",
+      "tags": ["overlay", "input"]
+    }
+  ]
+}

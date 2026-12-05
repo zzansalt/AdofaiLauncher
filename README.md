@@ -1,4 +1,10 @@
-# AdofaiLauncher
+<p align="left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/adofailauncher-horizontal-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/adofailauncher-horizontal-color.svg">
+    <img alt="AdofaiLauncher" src="assets/brand/adofailauncher-horizontal-color.svg" height="64">
+  </picture>
+</p>
 
 A lightweight Windows desktop launcher for **A Dance of Fire and Ice (ADOFAI)** that brings Unity Mod Manager (UMM), mods, TUF custom charts, mod instances, and backups together in one place.
 

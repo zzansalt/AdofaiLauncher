@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">AdofaiLauncher app icon</title>
+  <rect x="0" y="0" width="256" height="256" rx="56" fill="#1B2130"/>
+  <g id="symbol" transform="translate(128 128) scale(0.80) translate(-128 -128)">
+    <path fill="#F8FAFC" d="M 119.8 32.2 A 10 10 0 0 1 133.94 32.2 L 222.67 120.93 A 10 10 0 0 1 222.67 135.07 L 133.94 223.8 A 10 10 0 0 1 119.8 223.8 L 80.2 184.2 A 10 10 0 0 1 80.2 170.06 L 115.19 135.07 A 10 10 0 0 0 115.19 120.93 L 80.2 85.94 A 10 10 0 0 1 80.2 71.8 Z"/>
+    <circle cx="176" cy="128" r="25" fill="#3B82F6"/>
+    <circle cx="58" cy="128" r="29" fill="#EF4444"/>
+  </g>
+</svg>

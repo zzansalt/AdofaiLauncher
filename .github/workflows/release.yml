@@ -89,6 +89,7 @@ jobs:
             --packVersion "${{ steps.ver.outputs.version }}" `
             --packDir publish/win-x64 `
             --mainExe AdofaiLauncher.exe `
+            --icon src/AdofaiLauncher.App/Resources/AdofaiLauncher.ico `
             --outputDir Releases
 
       - name: Upload Build Artifacts
@@ -108,3 +109,15 @@ jobs:
             --tag "v${{ steps.ver.outputs.version }}" `
             --releaseName "AdofaiLauncher v${{ steps.ver.outputs.version }}" `
             --publish
+
+      - name: Apply Release Notes from Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $notes = (git tag -l --format='%(contents)' $tag | Out-String).Trim()
+          if ($notes) {
+            gh release edit $tag --notes $notes
+          }

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">AdofaiLauncher logo</title>
+  <g id="symbol">
+    <path fill="#1B2130" d="M 119.8 32.2 A 10 10 0 0 1 133.94 32.2 L 222.67 120.93 A 10 10 0 0 1 222.67 135.07 L 133.94 223.8 A 10 10 0 0 1 119.8 223.8 L 80.2 184.2 A 10 10 0 0 1 80.2 170.06 L 115.19 135.07 A 10 10 0 0 0 115.19 120.93 L 80.2 85.94 A 10 10 0 0 1 80.2 71.8 Z"/>
+    <circle cx="176" cy="128" r="24" fill="#2563EB"/>
+    <circle cx="58" cy="128" r="28" fill="#E5483B"/>
+  </g>
+</svg>

@@ -7,7 +7,8 @@
     <UseWPF>true</UseWPF>
     <StartupObject>AdofaiLauncher.App.Program</StartupObject>
     <AssemblyName>AdofaiLauncher</AssemblyName>
-    <Version>1.0.0</Version>
+    <ApplicationIcon>Resources\AdofaiLauncher.ico</ApplicationIcon>
+    <Version>1.0.1</Version>
     <Product>AdofaiLauncher</Product>
     <Description>A Dance of Fire and Ice Mod, Map, and Instance Launcher</Description>
     <RepositoryUrl>https://github.com/zzansalt/AdofaiLauncher</RepositoryUrl>
@@ -23,6 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Resources\AdofaiLauncher.ico" />
     <None Update="Resources\default-mod-catalog.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

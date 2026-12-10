@@ -71,6 +71,22 @@
     <sys:String x:Key="LabelCreatorPrefix"> · Charter: </sys:String>
     <sys:String x:Key="LabelUpdatePrefix">Update v</sys:String>
     <sys:String x:Key="LabelModsCountFormat">{0} mods</sys:String>
+    <sys:String x:Key="TabModCatalogFormat">TUF Mods ({0})</sys:String>
+    <sys:String x:Key="TabInstalledModsFormat">Installed ({0})</sys:String>
+    <sys:String x:Key="InstalledModSearchPlaceholder">Search installed mods</sys:String>
+    <sys:String x:Key="InstalledModsEmpty">No installed mods</sys:String>
+    <sys:String x:Key="ModCatalogEmpty">No mods match your search</sys:String>
+    <sys:String x:Key="ModDetailEmptyHint">Select a mod from the list to view its description, tags, and install options</sys:String>
+    <sys:String x:Key="ModSortDownloads">Most Downloaded</sys:String>
+    <sys:String x:Key="ModSortLikes">Most Liked</sys:String>
+    <sys:String x:Key="ModSortNewest">Newest</sys:String>
+    <sys:String x:Key="ModSortName">Name A–Z</sys:String>
+    <sys:String x:Key="LabelDownloads">Downloads</sys:String>
+    <sys:String x:Key="LabelLikes">Likes</sys:String>
+    <sys:String x:Key="LabelUpdated">Updated</sys:String>
+    <sys:String x:Key="LabelModDescription">Description</sys:String>
+    <sys:String x:Key="ModNoDescription">No description provided</sys:String>
+    <sys:String x:Key="BtnOpenProject">Project</sys:String>
 
     <!-- Maps -->
     <sys:String x:Key="MapsTitle">Maps</sys:String>
@@ -89,6 +105,7 @@
     <sys:String x:Key="CheckFavoritesOnly">Favorites only</sys:String>
     <sys:String x:Key="InstalledMapsEmpty">No installed maps</sys:String>
     <sys:String x:Key="BtnPlay">Play</sys:String>
+    <sys:String x:Key="BtnOpeningMap">Opening...</sys:String>
     <sys:String x:Key="SortNewest">Newest</sys:String>
     <sys:String x:Key="SortLikes">Most Liked</sys:String>
     <sys:String x:Key="SortClears">Most Cleared</sys:String>
@@ -152,7 +169,7 @@
     <sys:String x:Key="GeneralSettingsTitle">Language &amp; General</sys:String>
     <sys:String x:Key="LabelLanguage">Language</sys:String>
     <sys:String x:Key="LabelTheme">Theme</sys:String>
-    <sys:String x:Key="LabelModCatalogUrl">Mod Catalog JSON URL (leave blank to use built-in catalog)</sys:String>
+    <sys:String x:Key="LabelModCatalogUrl">Mod Catalog JSON URL (leave blank to use TUF Mods)</sys:String>
     <sys:String x:Key="LabelTufApiUrl">TUF API URL</sys:String>
     <sys:String x:Key="LabelMapArgsTemplate">Map Launch Arguments Template (optional, replaces {path})</sys:String>
     <sys:String x:Key="LabelUpdateRepoUrl">Update Repository URL</sys:String>

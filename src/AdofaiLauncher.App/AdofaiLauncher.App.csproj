@@ -8,7 +8,7 @@
     <StartupObject>AdofaiLauncher.App.Program</StartupObject>
     <AssemblyName>AdofaiLauncher</AssemblyName>
     <ApplicationIcon>Resources\AdofaiLauncher.ico</ApplicationIcon>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Product>AdofaiLauncher</Product>
     <Description>A Dance of Fire and Ice Mod, Map, and Instance Launcher</Description>
     <RepositoryUrl>https://github.com/zzansalt/AdofaiLauncher</RepositoryUrl>

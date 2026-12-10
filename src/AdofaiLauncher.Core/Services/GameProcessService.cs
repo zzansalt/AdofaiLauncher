@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using AdofaiLauncher.Core.Localization;
 using AdofaiLauncher.Core.Models;
 
@@ -170,6 +171,55 @@ public sealed class GameProcessService
             return OperationResult.Fail(CoreStrings.T("Failed to stop game.", "게임 종료에 실패했습니다."), ex.Message);
         }
     }
+
+    public void BringGameWindowToFront()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        try
+        {
+            Process? target = null;
+            lock (_lock)
+            {
+                if (_trackedProcess is not null && !SafeHasExited(_trackedProcess))
+                    target = _trackedProcess;
+            }
+
+            if (target is null)
+            {
+                var external = GetExternalGameProcesses();
+                target = external.FirstOrDefault(p => p.MainWindowHandle != nint.Zero);
+                foreach (var p in external)
+                {
+                    if (!ReferenceEquals(p, target))
+                        p.Dispose();
+                }
+            }
+
+            if (target is not null && target.MainWindowHandle != nint.Zero)
+            {
+                if (IsIconic(target.MainWindowHandle))
+                    ShowWindow(target.MainWindowHandle, SwRestore);
+                SetForegroundWindow(target.MainWindowHandle);
+            }
+        }
+        catch
+        {
+            // Foreground activation is best-effort on Windows.
+        }
+    }
+
+    private const int SwRestore = 9;
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(nint hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(nint hWnd);
 
     private static bool HasExternalGameProcess() => GetExternalGameProcesses().Count > 0;
 

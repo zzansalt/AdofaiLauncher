@@ -483,7 +483,7 @@
                         </Grid>
                     </ScrollViewer>
 
-                    <!-- ========== VIEW 1: MODS & UMM LOADER ========== -->
+                    <!-- ========== VIEW 1: MODS & UMM LOADER (MASTER-DETAIL) ========== -->
                     <Grid Margin="24,16,24,20" Visibility="{Binding IsModsSelected, Converter={StaticResource BoolToVis}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -491,18 +491,34 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
+                        <!-- Top Header with Segmented Switcher -->
                         <Grid Grid.Row="0" Margin="0,0,0,16">
-                            <StackPanel>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{DynamicResource ModsTitle}" FontSize="22" FontWeight="SemiBold" />
                                 <TextBlock Text="{DynamicResource ModsSubtitle}"
                                            Foreground="{DynamicResource TextMuted}" FontSize="13" Margin="0,4,0,0" />
                             </StackPanel>
-                            <Button Content="{DynamicResource BtnImportModZip}" Command="{Binding ImportExternalModZipCommand}"
-                                    Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Background="{DynamicResource SecondaryBtnBg}" BorderBrush="{DynamicResource BorderSubtle}"
+                                        BorderThickness="1" CornerRadius="10" Padding="4" Margin="0,0,12,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton GroupName="ModsSubTab" Content="{Binding ModCatalogTabLabel}"
+                                                     IsChecked="{Binding IsModCatalogTabSelected}" Style="{StaticResource SegmentedTabRadio}" />
+                                        <RadioButton GroupName="ModsSubTab" Content="{Binding InstalledModsTabLabel}"
+                                                     IsChecked="{Binding IsInstalledModsTabSelected}" Style="{StaticResource SegmentedTabRadio}" Margin="4,0,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Button Content="{DynamicResource BtnImportModZip}" Command="{Binding ImportExternalModZipCommand}"
+                                        Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" />
+                            </StackPanel>
                         </Grid>
 
                         <!-- UMM Loader Card -->
-                        <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="16,14" Margin="0,0,0,16">
+                        <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="16,12" Margin="0,0,0,16">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -554,114 +570,290 @@
                             </Grid>
                         </Border>
 
-                        <!-- Split Installed Mods & Catalog -->
+                        <!-- Master-Detail Split -->
                         <Grid Grid.Row="2">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.15*" />
+                                <ColumnDefinition Width="1.12*" />
                                 <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="1*" />
+                                <ColumnDefinition Width="0.88*" />
                             </Grid.ColumnDefinitions>
 
+                            <!-- LEFT MASTER PANE -->
                             <Border Grid.Column="0" Style="{StaticResource CardBorder}">
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Top" Text="{DynamicResource InstalledModsTitle}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
-                                    <ListBox ItemsSource="{Binding InstalledMods}" Background="Transparent" BorderThickness="0"
-                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <StackPanel Margin="0,0,10,0">
-                                                            <WrapPanel>
-                                                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13.5" />
-                                                                <TextBlock Text="{Binding Version, StringFormat=' v{0}'}" Foreground="{DynamicResource TextMuted}" Margin="4,0,8,0" FontSize="12.5" VerticalAlignment="Center" />
-                                                                <TextBlock Text="{Binding AvailableUpdateVersion, StringFormat='v{0}'}" Foreground="{StaticResource AccentBlue}" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" />
-                                                            </WrapPanel>
-                                                            <TextBlock Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0">
-                                                                <Run Text="{DynamicResource LabelAuthorPrefix}" /><Run Text="{Binding Author}" />
-                                                                <Run Text="{DynamicResource LabelSourcePrefix}" /><Run Text="{Binding SourceName}" />
-                                                            </TextBlock>
-                                                        </StackPanel>
-                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                            <Button Command="{Binding DataContext.ToggleInstalledModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                    CommandParameter="{Binding}"
-                                                                    Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Padding="10,6">
-                                                                <Button.Content>
-                                                                    <TextBlock>
-                                                                        <TextBlock.Style>
-                                                                            <Style TargetType="TextBlock">
-                                                                                <Setter Property="Text" Value="{DynamicResource ModActiveLabel}" />
-                                                                                <Setter Property="Foreground" Value="{StaticResource AccentGreen}" />
-                                                                                <Style.Triggers>
-                                                                                    <DataTrigger Binding="{Binding IsEnabled}" Value="False">
-                                                                                        <Setter Property="Text" Value="{DynamicResource ModDisabledLabel}" />
-                                                                                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
-                                                                                    </DataTrigger>
-                                                                                </Style.Triggers>
-                                                                            </Style>
-                                                                        </TextBlock.Style>
+                                <Grid>
+                                    <!-- Sub-view A: TUF Mods Catalog (Search + Sort + Pagination) -->
+                                    <DockPanel Visibility="{Binding IsModCatalogTabSelected, Converter={StaticResource BoolToVis}}">
+                                        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="12" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="ModSearchBox" Text="{Binding ModSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                                     Tag="{DynamicResource ModSearchPlaceholder}" />
+                                            <TextBlock Grid.Column="2" Text="{DynamicResource LabelSort}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,8,0" />
+                                            <ComboBox Grid.Column="3" ItemsSource="{Binding ModSortOptions}"
+                                                      SelectedItem="{Binding SelectedModSort}" Width="140" />
+                                        </Grid>
+
+                                        <!-- Pagination Bar -->
+                                        <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" Visibility="{Binding ShowModPagination, Converter={StaticResource BoolToVis}}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button Content="{DynamicResource BtnPrevPage}" Command="{Binding PrevModPageCommand}" IsEnabled="{Binding HasPrevModPage}"
+                                                    Style="{StaticResource SecondaryButton}" Padding="12,6" />
+                                            <TextBlock Grid.Column="1" Text="{Binding ModPageLabel}" Foreground="{DynamicResource TextMuted}" FontSize="12.5"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Button Grid.Column="2" Content="{DynamicResource BtnNextPage}" Command="{Binding NextModPageCommand}" IsEnabled="{Binding HasNextModPage}"
+                                                    Style="{StaticResource SecondaryButton}" Padding="12,6" />
+                                        </Grid>
+
+                                        <Grid>
+                                            <TextBlock Text="{DynamicResource ModCatalogEmpty}" Foreground="{DynamicResource TextMuted}" FontSize="13"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Visibility="{Binding HasNoCatalogMods, Converter={StaticResource BoolToVis}}" />
+                                            <ListBox ItemsSource="{Binding CatalogMods}" SelectedItem="{Binding SelectedCatalogMod, Mode=TwoWay}"
+                                                     Background="Transparent" BorderThickness="0"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,8">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <StackPanel Margin="0,0,12,0">
+                                                                    <WrapPanel>
+                                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5" />
+                                                                        <TextBlock Text="{Binding Version, StringFormat=' v{0}'}" Foreground="{DynamicResource TextMuted}" Margin="4,0,0,0" FontSize="12" FontFamily="Consolas" VerticalAlignment="Center" />
+                                                                    </WrapPanel>
+                                                                    <TextBlock Text="{Binding Description}" Foreground="{DynamicResource TextSecondary}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,4,0,6" />
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                                            <Run Text="{Binding Author}" /><Run Text=" · " /><Run Text="{Binding SourceName}" />
+                                                                        </TextBlock>
+                                                                        <TextBlock Text="{Binding DownloadCount, StringFormat='{}{0:N0} DL'}" Foreground="{DynamicResource TextMuted}" FontFamily="Consolas" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                                        <TextBlock Text="{Binding Likes, StringFormat='★ {0:N0}'}" Foreground="{DynamicResource TextMuted}" FontFamily="Consolas" FontSize="11" VerticalAlignment="Center" />
+                                                                    </StackPanel>
+                                                                </StackPanel>
+                                                                <Button Grid.Column="1" Content="{DynamicResource BtnInstall}" VerticalAlignment="Center"
+                                                                        Command="{Binding DataContext.InstallCatalogModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                        CommandParameter="{Binding}"
+                                                                        Style="{StaticResource PrimaryButton}" Padding="14,7" />
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </Grid>
+                                    </DockPanel>
+
+                                    <!-- Sub-view B: Installed Mods -->
+                                    <DockPanel Visibility="{Binding IsInstalledModsTabSelected, Converter={StaticResource BoolToVis}}">
+                                        <TextBox DockPanel.Dock="Top" x:Name="InstalledModSearchBox"
+                                                 Text="{Binding InstalledModSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                                 Tag="{DynamicResource InstalledModSearchPlaceholder}" Margin="0,0,0,12" />
+
+                                        <Grid>
+                                            <TextBlock Text="{DynamicResource InstalledModsEmpty}" Foreground="{DynamicResource TextMuted}" FontSize="13"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Visibility="{Binding HasNoInstalledMods, Converter={StaticResource BoolToVis}}" />
+                                            <ListBox ItemsSource="{Binding InstalledMods}" SelectedItem="{Binding SelectedInstalledMod, Mode=TwoWay}"
+                                                     Background="Transparent" BorderThickness="0"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,8">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                                                                    <WrapPanel>
+                                                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13.5" />
+                                                                        <TextBlock Text="{Binding Version, StringFormat=' v{0}'}" Foreground="{DynamicResource TextMuted}" Margin="4,0,8,0" FontSize="12" FontFamily="Consolas" VerticalAlignment="Center" />
+                                                                        <TextBlock Text="{Binding AvailableUpdateVersion, StringFormat='→ v{0}'}" Foreground="{StaticResource AccentBlue}" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" />
+                                                                    </WrapPanel>
+                                                                    <TextBlock Foreground="{DynamicResource TextMuted}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,4,0,0">
+                                                                        <Run Text="{DynamicResource LabelAuthorPrefix}" /><Run Text="{Binding Author}" />
+                                                                        <Run Text="{DynamicResource LabelSourcePrefix}" /><Run Text="{Binding SourceName}" />
                                                                     </TextBlock>
-                                                                </Button.Content>
-                                                            </Button>
-                                                            <Button Content="{DynamicResource BtnUpdate}"
-                                                                    Command="{Binding DataContext.UpdateInstalledModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                    CommandParameter="{Binding}"
-                                                                    Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Padding="10,6" />
-                                                            <Button Content="{DynamicResource BtnDelete}"
-                                                                    Command="{Binding DataContext.DeleteInstalledModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                    CommandParameter="{Binding}"
-                                                                    Style="{StaticResource FireButton}" Padding="10,6" />
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </DockPanel>
+                                                                </StackPanel>
+                                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <Button Command="{Binding DataContext.ToggleInstalledModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding}"
+                                                                            Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Padding="10,6">
+                                                                        <Button.Content>
+                                                                            <TextBlock>
+                                                                                <TextBlock.Style>
+                                                                                    <Style TargetType="TextBlock">
+                                                                                        <Setter Property="Text" Value="{DynamicResource ModActiveLabel}" />
+                                                                                        <Setter Property="Foreground" Value="{StaticResource AccentGreen}" />
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding IsEnabled}" Value="False">
+                                                                                                <Setter Property="Text" Value="{DynamicResource ModDisabledLabel}" />
+                                                                                                <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </TextBlock.Style>
+                                                                            </TextBlock>
+                                                                        </Button.Content>
+                                                                    </Button>
+                                                                    <Button Content="{DynamicResource BtnUpdate}"
+                                                                            Command="{Binding DataContext.UpdateInstalledModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding}"
+                                                                            Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Padding="10,6" />
+                                                                    <Button Content="{DynamicResource BtnDelete}"
+                                                                            Command="{Binding DataContext.DeleteInstalledModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding}"
+                                                                            Style="{StaticResource FireButton}" Padding="10,6" />
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </Grid>
+                                    </DockPanel>
+                                </Grid>
                             </Border>
 
+                            <!-- RIGHT MOD DETAIL INSPECTOR PANE -->
                             <Border Grid.Column="2" Style="{StaticResource CardBorder}">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                                        <TextBlock Text="{DynamicResource ModCatalogTitle}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10" />
-                                        <TextBox x:Name="ModSearchBox" Text="{Binding ModSearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                                                 Tag="{DynamicResource ModSearchPlaceholder}" />
+                                <Grid>
+                                    <!-- Empty Selection State -->
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="280">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasSelectedModDetail}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <Viewbox Width="32" Height="32" HorizontalAlignment="Center" Margin="0,0,0,12">
+                                            <Canvas Width="24" Height="24">
+                                                <Path Data="M19.4,13.5 H18 V10 A2,2 0 0,0 16,8 H12.5 V6.6 A2.1,2.1 0 1,0 8.5,6.6 V8 H5 A2,2 0 0,0 3,10 V13.2 H4.4 A2.1,2.1 0 1,1 4.4,17.2 H3 V20 A2,2 0 0,0 5,22 H8.2 V20.6 A2.1,2.1 0 1,1 12.2,20.6 V22 H16 A2,2 0 0,0 18,20 V17.5 H19.4 A2,2 0 1,0 19.4,13.5 Z"
+                                                      Stroke="{DynamicResource TextMuted}" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                            </Canvas>
+                                        </Viewbox>
+                                        <TextBlock Text="{DynamicResource ModDetailEmptyHint}" Foreground="{DynamicResource TextMuted}"
+                                                   FontSize="13" TextAlignment="Center" TextWrapping="Wrap" />
                                     </StackPanel>
-                                    <ListBox ItemsSource="{Binding CatalogMods}" Background="Transparent" BorderThickness="0"
-                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <StackPanel Margin="0,0,12,0">
-                                                            <WrapPanel>
-                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5" />
-                                                                <TextBlock Text="{Binding Version, StringFormat=' v{0}'}" Foreground="{DynamicResource TextMuted}" Margin="4,0,0,0" FontSize="12.5" VerticalAlignment="Center" />
-                                                            </WrapPanel>
-                                                            <TextBlock Text="{Binding Description}" Foreground="{DynamicResource TextSecondary}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,6" />
-                                                            <TextBlock FontSize="11.5" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap">
-                                                                <Run Text="{DynamicResource LabelAuthorPrefix}" /><Run Text="{Binding Author}" />
-                                                                <Run Text="{DynamicResource LabelSourcePrefix}" /><Run Text="{Binding SourceName}" />
-                                                            </TextBlock>
-                                                        </StackPanel>
-                                                        <Button Grid.Column="1" Content="{DynamicResource BtnInstall}" VerticalAlignment="Center"
-                                                                Command="{Binding DataContext.InstallCatalogModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                CommandParameter="{Binding}"
-                                                                Style="{StaticResource PrimaryButton}" Padding="14,7" />
-                                                    </Grid>
+
+                                    <!-- Selected Mod Details -->
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelectedModDetail, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel Margin="0,0,4,0">
+                                            <!-- Icon + Title + Meta -->
+                                            <Grid Margin="0,0,0,14">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Width="56" Height="56" CornerRadius="12" Margin="0,0,14,0"
+                                                        BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                                        Visibility="{Binding HasModDetailImage, Converter={StaticResource BoolToVis}}">
+                                                    <Border.Background>
+                                                        <ImageBrush ImageSource="{Binding ModDetailImageUrl}" Stretch="UniformToFill" />
+                                                    </Border.Background>
                                                 </Border>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </DockPanel>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <WrapPanel>
+                                                        <TextBlock Text="{Binding ModDetailName}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                        <Border Background="{DynamicResource BadgeNeutralBg}" CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding ModDetailVersion, StringFormat='v{0}'}" Foreground="{DynamicResource BadgeNeutralFg}" FontFamily="Consolas" FontSize="11.5" FontWeight="SemiBold" />
+                                                        </Border>
+                                                    </WrapPanel>
+                                                    <TextBlock Foreground="{DynamicResource TextSecondary}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0">
+                                                        <Run Text="{DynamicResource LabelAuthorPrefix}" /><Run Text="{Binding ModDetailAuthor}" />
+                                                        <Run Text="{DynamicResource LabelSourcePrefix}" /><Run Text="{Binding ModDetailSourceName}" />
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <!-- Action Buttons -->
+                                            <WrapPanel Margin="0,0,0,14">
+                                                <Button Content="{DynamicResource BtnInstall}" Command="{Binding InstallSelectedDetailModCommand}"
+                                                        Visibility="{Binding ModDetailCanInstall, Converter={StaticResource BoolToVis}}"
+                                                        Style="{StaticResource PrimaryButton}" Padding="16,8" Margin="0,0,8,8" />
+                                                <Button Content="{Binding ModDetailToggleLabel}" Command="{Binding ToggleSelectedDetailModCommand}"
+                                                        Visibility="{Binding ModDetailIsInstalled, Converter={StaticResource BoolToVis}}"
+                                                        Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,8,8" />
+                                                <Button Content="{DynamicResource BtnUpdate}" Command="{Binding UpdateSelectedDetailModCommand}"
+                                                        Visibility="{Binding ModDetailCanUpdate, Converter={StaticResource BoolToVis}}"
+                                                        Style="{StaticResource PrimaryButton}" Padding="12,8" Margin="0,0,8,8" />
+                                                <Button Content="{DynamicResource BtnDelete}" Command="{Binding DeleteSelectedDetailModCommand}"
+                                                        Visibility="{Binding ModDetailIsInstalled, Converter={StaticResource BoolToVis}}"
+                                                        Style="{StaticResource FireButton}" Padding="12,8" Margin="0,0,8,8" />
+                                                <Button Content="{DynamicResource BtnOpenTuf}" Command="{Binding OpenUrlCommand}" CommandParameter="{Binding ModDetailSourceUrl}"
+                                                        Visibility="{Binding HasModDetailSourceUrl, Converter={StaticResource BoolToVis}}"
+                                                        Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,8,8" />
+                                                <Button Content="{DynamicResource BtnOpenProject}" Command="{Binding OpenUrlCommand}" CommandParameter="{Binding ModDetailProjectUrl}"
+                                                        Visibility="{Binding HasModDetailProjectUrl, Converter={StaticResource BoolToVis}}"
+                                                        Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,8,8" />
+                                            </WrapPanel>
+
+                                            <!-- 3-Column Stats Strip -->
+                                            <UniformGrid Columns="3" Margin="0,0,0,12">
+                                                <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,6,0">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{DynamicResource LabelDownloads}" Foreground="{DynamicResource TextMuted}" FontSize="11" />
+                                                        <TextBlock Text="{Binding ModDetailDownloadsDisplay}" FontFamily="Consolas" FontSize="14.5" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="3,0">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{DynamicResource LabelLikes}" Foreground="{DynamicResource TextMuted}" FontSize="11" />
+                                                        <TextBlock Text="{Binding ModDetailLikesDisplay}" FontFamily="Consolas" FontSize="14.5" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="6,0,0,0">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{DynamicResource LabelUpdated}" Foreground="{DynamicResource TextMuted}" FontSize="11" />
+                                                        <TextBlock Text="{Binding ModDetailUpdatedDisplay}" FontFamily="Consolas" FontSize="14.5" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </UniformGrid>
+
+                                            <!-- Tags -->
+                                            <ItemsControl ItemsSource="{Binding ModDetailTags}" Visibility="{Binding HasModDetailTags, Converter={StaticResource BoolToVis}}" Margin="0,0,0,14">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{DynamicResource BadgeNeutralBg}" CornerRadius="5" Padding="8,3" Margin="0,0,6,6">
+                                                            <TextBlock Text="{Binding}" Foreground="{DynamicResource BadgeNeutralFg}" FontSize="11" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <!-- Full Description -->
+                                            <Border BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="0,14,0,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="{DynamicResource LabelModDescription}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" />
+                                                    <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14,12">
+                                                        <TextBlock Text="{Binding ModDetailDescription}" Foreground="{DynamicResource TextSecondary}"
+                                                                   FontSize="12.5" LineHeight="20" TextWrapping="Wrap" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Grid>
                             </Border>
                         </Grid>
                     </Grid>
@@ -908,9 +1100,10 @@
                                                                             </TextBlock>
                                                                         </Button.Content>
                                                                     </Button>
-                                                                    <Button Content="{DynamicResource BtnPlay}"
+                                                                    <Button Content="{Binding DataContext.PlayMapButtonText, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                             Command="{Binding DataContext.LaunchMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                             CommandParameter="{Binding}"
+                                                                            IsEnabled="{Binding DataContext.CanLaunchMap, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                             Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Padding="12,6" />
                                                                     <Button Content="{DynamicResource BtnDelete}"
                                                                             Command="{Binding DataContext.DeleteMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -1010,7 +1203,8 @@
                                                 <Button Content="{DynamicResource BtnInstall}" Command="{Binding InstallSelectedDetailMapCommand}"
                                                         Visibility="{Binding DetailCanInstall, Converter={StaticResource BoolToVis}}"
                                                         Style="{StaticResource PrimaryButton}" Padding="16,8" Margin="0,0,8,8" />
-                                                <Button Content="{DynamicResource BtnPlay}" Command="{Binding PlaySelectedDetailMapCommand}"
+                                                <Button Content="{Binding PlayMapButtonText}" Command="{Binding PlaySelectedDetailMapCommand}"
+                                                        IsEnabled="{Binding CanLaunchMap}"
                                                         Visibility="{Binding DetailCanPlay, Converter={StaticResource BoolToVis}}"
                                                         Style="{StaticResource PrimaryButton}" Padding="16,8" Margin="0,0,8,8" />
                                                 <Button Content="{DynamicResource BtnWatchVideo}" Command="{Binding OpenUrlCommand}" CommandParameter="{Binding DetailVideoUrl}"

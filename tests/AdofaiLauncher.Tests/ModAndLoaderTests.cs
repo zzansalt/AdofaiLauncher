@@ -202,4 +202,54 @@ public sealed class ModAndLoaderTests
         var states = UmmParamsStore.ReadEnabledStates(ws.FakeDataDir);
         Assert.True(states[ModService.BridgeModId]);
     }
+
+    [Fact]
+    public void ModCatalogProvider_ParsesTufModsPayload_AndResolvesGitHubReleaseTagUrl()
+    {
+        const string tufModsJson = """
+        {
+          "total": 1,
+          "hasMore": false,
+          "mods": [
+            {
+              "id": 161,
+              "slug": "tufhelper",
+              "name": "TUFHelper",
+              "creatorUsername": "coyami_ke",
+              "version": "3.2.0",
+              "description": "**Updated UI** <:V_lrad:123456> [Cloudflare](https://one.one.one.one/) https://example.com/raw",
+              "downloadUrl": "https://github.com/coyami-ke/TUFHelper/releases/tag/v3.2.0",
+              "imageUrl": "https://api.tuforums.com/cdn/images/mod_icon/test/original",
+              "sourceUploadedAt": "2026-12-03T14:56:44.000Z",
+              "isPinned": true,
+              "likes": 14,
+              "downloadCount": 1635,
+              "tags": [{ "name": "Gameplay" }, { "name": "Overlay" }]
+            }
+          ]
+        }
+        """;
+
+        var items = AdofaiLauncher.Core.Providers.JsonModCatalogProvider.ParseCatalogJson(tufModsJson);
+        var mod = Assert.Single(items);
+        Assert.Equal("tufhelper", mod.Id);
+        Assert.Equal("TUFHelper", mod.Name);
+        Assert.Equal("coyami_ke", mod.Author);
+        Assert.Equal("TUF Mods", mod.SourceName);
+        Assert.Equal("https://tuforums.com/mods/tufhelper", mod.SourceUrl);
+        Assert.Equal(1635, mod.DownloadCount);
+        Assert.Equal(14, mod.Likes);
+        Assert.True(mod.IsPinned);
+        Assert.DoesNotContain("<:V_lrad:", mod.Description);
+        Assert.Contains("Updated UI", mod.Description);
+        Assert.Contains("Updated UI", mod.FullDescription);
+        Assert.Equal("https://api.tuforums.com/cdn/images/mod_icon/test/original", mod.ImageUrl);
+        Assert.NotNull(mod.UpdatedAtUtc);
+        Assert.Equal(["Gameplay", "Overlay"], mod.Tags);
+
+        Assert.Equal(
+            "https://api.github.com/repos/coyami-ke/TUFHelper/releases/tags/v3.2.0",
+            ModService.TryBuildGitHubReleaseApiUrl("https://github.com/coyami-ke/TUFHelper/releases/tag/v3.2.0"));
+        Assert.Null(ModService.TryBuildGitHubReleaseApiUrl("https://api.tuforums.com/cdn/abc-123"));
+    }
 }

@@ -50,6 +50,7 @@ public sealed class InstanceModItemVm : ObservableObject
 public sealed partial class MainViewModel : ObservableObject
 {
     private const int TufPageSize = 20;
+    private const int ModPageSize = 15;
 
     private readonly LauncherPaths _paths;
     private readonly FileLogger _logger;
@@ -91,6 +92,27 @@ public sealed partial class MainViewModel : ObservableObject
     private string _progressLabel = string.Empty;
 
     private string _modSearchQuery = string.Empty;
+    private string _installedModSearchQuery = string.Empty;
+    private bool _isModCatalogTabSelected = true;
+    private SortOptionItem? _selectedModSort;
+    private int _modCurrentPage = 1;
+    private int _modTotalFilteredCount;
+    private ModCatalogItem? _selectedCatalogMod;
+    private InstalledModView? _selectedInstalledMod;
+    private bool _hasSelectedModDetail;
+    private string _modDetailName = string.Empty;
+    private string _modDetailVersion = string.Empty;
+    private string _modDetailAuthor = string.Empty;
+    private string _modDetailSourceName = string.Empty;
+    private string? _modDetailImageUrl;
+    private string _modDetailDescription = string.Empty;
+    private string _modDetailDownloadsDisplay = "-";
+    private string _modDetailLikesDisplay = "-";
+    private string _modDetailUpdatedDisplay = "-";
+    private string _modDetailSourceUrl = string.Empty;
+    private string _modDetailProjectUrl = string.Empty;
+    private ModCatalogItem? _detailCatalogMod;
+    private InstalledModView? _detailInstalledMod;
     private string _tufSearchQuery = string.Empty;
     private double _tufMinDifficultyLevel = 1;
     private double _tufMaxDifficultyLevel = 60;
@@ -100,6 +122,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _hasNextTufPage;
     private string _installedMapSearchQuery = string.Empty;
     private bool _favoritesOnly;
+    private bool _isLaunchingMap;
     private bool _isTufTabSelected = true;
     private bool _hasAutoLoadedTuf;
     private TufMapItem? _selectedTufMap;
@@ -145,6 +168,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _canApplyUpdate;
 
     private List<ModCatalogItem> _allCatalogMods = [];
+    private List<InstalledModView> _allInstalledMods = [];
     private List<InstanceConfig> _allInstances = [];
 
     public MainViewModel(
@@ -212,6 +236,12 @@ public sealed partial class MainViewModel : ObservableObject
         UpdateInstalledModCommand = new AsyncRelayCommand(p => UpdateInstalledModAsync(p as InstalledModView));
         ToggleInstalledModCommand = new RelayCommand(p => ToggleInstalledMod(p as InstalledModView));
         DeleteInstalledModCommand = new RelayCommand(p => DeleteInstalledMod(p as InstalledModView));
+        PrevModPageCommand = new RelayCommand(() => { if (HasPrevModPage) { ModCurrentPage--; ApplyCatalogFilterAndPaging(resetPage: false); } });
+        NextModPageCommand = new RelayCommand(() => { if (HasNextModPage) { ModCurrentPage++; ApplyCatalogFilterAndPaging(resetPage: false); } });
+        InstallSelectedDetailModCommand = new AsyncRelayCommand(() => InstallCatalogModAsync(_detailCatalogMod));
+        UpdateSelectedDetailModCommand = new AsyncRelayCommand(() => UpdateInstalledModAsync(_detailInstalledMod));
+        ToggleSelectedDetailModCommand = new RelayCommand(() => ToggleInstalledMod(_detailInstalledMod));
+        DeleteSelectedDetailModCommand = new RelayCommand(() => DeleteInstalledMod(_detailInstalledMod));
 
         SearchTufMapsCommand = new AsyncRelayCommand(() => FetchTufMapsPageAsync(1));
         PrevTufPageCommand = new AsyncRelayCommand(() => FetchTufMapsPageAsync(Math.Max(1, TufCurrentPage - 1)));
@@ -220,11 +250,11 @@ public sealed partial class MainViewModel : ObservableObject
         ImportExternalMapZipCommand = new RelayCommand(ImportExternalMapZip);
         RefreshInstalledMapsCommand = new RelayCommand(RefreshInstalledMaps);
         ToggleMapFavoriteCommand = new RelayCommand(p => ToggleMapFavorite(p as InstalledMapRecord));
-        LaunchMapCommand = new RelayCommand(p => LaunchMap(p as InstalledMapRecord));
+        LaunchMapCommand = new AsyncRelayCommand(p => LaunchMapAsync(p as InstalledMapRecord));
         DeleteMapCommand = new RelayCommand(p => DeleteMap(p as InstalledMapRecord));
         OpenUrlCommand = new RelayCommand(p => OpenExternalUrl(p as string));
         InstallSelectedDetailMapCommand = new AsyncRelayCommand(InstallSelectedDetailMapAsync);
-        PlaySelectedDetailMapCommand = new RelayCommand(PlaySelectedDetailMap);
+        PlaySelectedDetailMapCommand = new AsyncRelayCommand(PlaySelectedDetailMapAsync);
         OpenSelectedMapFolderCommand = new RelayCommand(OpenSelectedMapFolder);
 
         CreateInstanceCommand = new RelayCommand(CreateTempInstance);
@@ -270,6 +300,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public ObservableCollection<InstalledModView> InstalledMods { get; } = [];
     public ObservableCollection<ModCatalogItem> CatalogMods { get; } = [];
+    public ObservableCollection<SortOptionItem> ModSortOptions { get; } = [];
+    public ObservableCollection<string> ModDetailTags { get; } = [];
     public ObservableCollection<TufMapItem> TufSearchResults { get; } = [];
     public ObservableCollection<InstalledMapRecord> InstalledMaps { get; } = [];
     public ObservableCollection<InstalledMapRecord> RecentMaps { get; } = [];
@@ -427,9 +459,136 @@ public sealed partial class MainViewModel : ObservableObject
         set
         {
             if (SetProperty(ref _modSearchQuery, value))
-                FilterCatalogMods();
+                ApplyCatalogFilterAndPaging(resetPage: true);
         }
     }
+
+    public string InstalledModSearchQuery
+    {
+        get => _installedModSearchQuery;
+        set
+        {
+            if (SetProperty(ref _installedModSearchQuery, value))
+                FilterInstalledMods();
+        }
+    }
+
+    public bool IsModCatalogTabSelected
+    {
+        get => _isModCatalogTabSelected;
+        set
+        {
+            if (SetProperty(ref _isModCatalogTabSelected, value))
+                RaisePropertyChanged(nameof(IsInstalledModsTabSelected));
+        }
+    }
+
+    public bool IsInstalledModsTabSelected
+    {
+        get => !_isModCatalogTabSelected;
+        set => IsModCatalogTabSelected = !value;
+    }
+
+    public string ModCatalogTabLabel => Loc.Format("TabModCatalogFormat", _allCatalogMods.Count);
+    public string InstalledModsTabLabel => Loc.Format("TabInstalledModsFormat", _allInstalledMods.Count);
+
+    public SortOptionItem? SelectedModSort
+    {
+        get => _selectedModSort;
+        set
+        {
+            if (value is not null)
+            {
+                if (SetProperty(ref _selectedModSort, value))
+                    ApplyCatalogFilterAndPaging(resetPage: true);
+            }
+            else if (ModSortOptions.Count > 0)
+            {
+                SetProperty(ref _selectedModSort, ModSortOptions[0]);
+            }
+        }
+    }
+
+    public int ModCurrentPage
+    {
+        get => _modCurrentPage;
+        set
+        {
+            if (SetProperty(ref _modCurrentPage, value))
+            {
+                RaisePropertyChanged(nameof(HasPrevModPage));
+                RaisePropertyChanged(nameof(HasNextModPage));
+                RaisePropertyChanged(nameof(ModPageLabel));
+                RaisePropertyChanged(nameof(ShowModPagination));
+            }
+        }
+    }
+
+    public int ModTotalPages => Math.Max(1, (int)Math.Ceiling((double)_modTotalFilteredCount / ModPageSize));
+    public bool HasPrevModPage => ModCurrentPage > 1;
+    public bool HasNextModPage => ModCurrentPage < ModTotalPages;
+    public bool ShowModPagination => _modTotalFilteredCount > ModPageSize;
+    public bool HasNoCatalogMods => CatalogMods.Count == 0;
+    public bool HasNoInstalledMods => InstalledMods.Count == 0;
+    public string ModPageLabel => Loc.Format("PageFormat", ModCurrentPage, ModTotalPages, _modTotalFilteredCount);
+
+    public ModCatalogItem? SelectedCatalogMod
+    {
+        get => _selectedCatalogMod;
+        set
+        {
+            if (SetProperty(ref _selectedCatalogMod, value) && value is not null)
+                ShowModDetail(value, FindInstalledMatch(value));
+        }
+    }
+
+    public InstalledModView? SelectedInstalledMod
+    {
+        get => _selectedInstalledMod;
+        set
+        {
+            if (SetProperty(ref _selectedInstalledMod, value) && value is not null)
+                ShowModDetail(value.CatalogEntry ?? FindCatalogMatch(value), value);
+        }
+    }
+
+    public bool HasSelectedModDetail { get => _hasSelectedModDetail; set => SetProperty(ref _hasSelectedModDetail, value); }
+    public string ModDetailName { get => _modDetailName; set => SetProperty(ref _modDetailName, value); }
+    public string ModDetailVersion { get => _modDetailVersion; set => SetProperty(ref _modDetailVersion, value); }
+    public string ModDetailAuthor { get => _modDetailAuthor; set => SetProperty(ref _modDetailAuthor, value); }
+    public string ModDetailSourceName { get => _modDetailSourceName; set => SetProperty(ref _modDetailSourceName, value); }
+    public string? ModDetailImageUrl
+    {
+        get => _modDetailImageUrl;
+        set
+        {
+            var normalized = string.IsNullOrWhiteSpace(value) ? null : value;
+            if (SetProperty(ref _modDetailImageUrl, normalized))
+                RaisePropertyChanged(nameof(HasModDetailImage));
+        }
+    }
+    public bool HasModDetailImage => !string.IsNullOrWhiteSpace(ModDetailImageUrl);
+    public string ModDetailDescription { get => _modDetailDescription; set => SetProperty(ref _modDetailDescription, value); }
+    public string ModDetailDownloadsDisplay { get => _modDetailDownloadsDisplay; set => SetProperty(ref _modDetailDownloadsDisplay, value); }
+    public string ModDetailLikesDisplay { get => _modDetailLikesDisplay; set => SetProperty(ref _modDetailLikesDisplay, value); }
+    public string ModDetailUpdatedDisplay { get => _modDetailUpdatedDisplay; set => SetProperty(ref _modDetailUpdatedDisplay, value); }
+    public string ModDetailSourceUrl
+    {
+        get => _modDetailSourceUrl;
+        set { if (SetProperty(ref _modDetailSourceUrl, value)) RaisePropertyChanged(nameof(HasModDetailSourceUrl)); }
+    }
+    public bool HasModDetailSourceUrl => !string.IsNullOrWhiteSpace(ModDetailSourceUrl) && ModDetailSourceUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+    public string ModDetailProjectUrl
+    {
+        get => _modDetailProjectUrl;
+        set { if (SetProperty(ref _modDetailProjectUrl, value)) RaisePropertyChanged(nameof(HasModDetailProjectUrl)); }
+    }
+    public bool HasModDetailProjectUrl => !string.IsNullOrWhiteSpace(ModDetailProjectUrl) && ModDetailProjectUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+    public bool HasModDetailTags => ModDetailTags.Count > 0;
+    public bool ModDetailCanInstall => _detailCatalogMod is not null && _detailInstalledMod is null;
+    public bool ModDetailIsInstalled => _detailInstalledMod is not null;
+    public bool ModDetailCanUpdate => _detailInstalledMod?.CatalogEntry is not null;
+    public string ModDetailToggleLabel => _detailInstalledMod?.IsEnabled == true ? Loc.Get("ModActiveLabel") : Loc.Get("ModDisabledLabel");
 
     public string TufSearchQuery { get => _tufSearchQuery; set => SetProperty(ref _tufSearchQuery, value); }
 
@@ -596,6 +755,12 @@ public sealed partial class MainViewModel : ObservableObject
     public AsyncRelayCommand UpdateInstalledModCommand { get; }
     public RelayCommand ToggleInstalledModCommand { get; }
     public RelayCommand DeleteInstalledModCommand { get; }
+    public RelayCommand PrevModPageCommand { get; }
+    public RelayCommand NextModPageCommand { get; }
+    public AsyncRelayCommand InstallSelectedDetailModCommand { get; }
+    public AsyncRelayCommand UpdateSelectedDetailModCommand { get; }
+    public RelayCommand ToggleSelectedDetailModCommand { get; }
+    public RelayCommand DeleteSelectedDetailModCommand { get; }
 
     public AsyncRelayCommand SearchTufMapsCommand { get; }
     public AsyncRelayCommand PrevTufPageCommand { get; }
@@ -604,12 +769,28 @@ public sealed partial class MainViewModel : ObservableObject
     public RelayCommand ImportExternalMapZipCommand { get; }
     public RelayCommand RefreshInstalledMapsCommand { get; }
     public RelayCommand ToggleMapFavoriteCommand { get; }
-    public RelayCommand LaunchMapCommand { get; }
+    public AsyncRelayCommand LaunchMapCommand { get; }
     public RelayCommand DeleteMapCommand { get; }
     public RelayCommand OpenUrlCommand { get; }
     public AsyncRelayCommand InstallSelectedDetailMapCommand { get; }
-    public RelayCommand PlaySelectedDetailMapCommand { get; }
+    public AsyncRelayCommand PlaySelectedDetailMapCommand { get; }
     public RelayCommand OpenSelectedMapFolderCommand { get; }
+
+    public bool IsLaunchingMap
+    {
+        get => _isLaunchingMap;
+        set
+        {
+            if (SetProperty(ref _isLaunchingMap, value))
+            {
+                RaisePropertyChanged(nameof(CanLaunchMap));
+                RaisePropertyChanged(nameof(PlayMapButtonText));
+            }
+        }
+    }
+
+    public bool CanLaunchMap => !IsLaunchingMap;
+    public string PlayMapButtonText => IsLaunchingMap ? Loc.Get("BtnOpeningMap") : Loc.Get("BtnPlay");
 
     public bool IsTufTabSelected
     {
@@ -811,6 +992,14 @@ public sealed partial class MainViewModel : ObservableObject
         SortOptions.Add(new SortOptionItem("DIFF_DESC", Loc.Get("SortDiffDesc")));
         SortOptions.Add(new SortOptionItem("DIFF_ASC", Loc.Get("SortDiffAsc")));
         SelectedTufSort = SortOptions.FirstOrDefault(s => s.Value == currentVal) ?? SortOptions[0];
+
+        var currentModSort = _selectedModSort?.Value ?? "DOWNLOADS_DESC";
+        ModSortOptions.Clear();
+        ModSortOptions.Add(new SortOptionItem("DOWNLOADS_DESC", Loc.Get("ModSortDownloads")));
+        ModSortOptions.Add(new SortOptionItem("LIKES_DESC", Loc.Get("ModSortLikes")));
+        ModSortOptions.Add(new SortOptionItem("NEWEST_DESC", Loc.Get("ModSortNewest")));
+        ModSortOptions.Add(new SortOptionItem("NAME_ASC", Loc.Get("ModSortName")));
+        SelectedModSort = ModSortOptions.FirstOrDefault(s => s.Value == currentModSort) ?? ModSortOptions[0];
     }
 
     private void RefreshLocalizedBindings()
@@ -828,6 +1017,11 @@ public sealed partial class MainViewModel : ObservableObject
         RaisePropertyChanged(nameof(BridgeModButtonText));
         RaisePropertyChanged(nameof(TufPageLabel));
         RaisePropertyChanged(nameof(InstalledMapsTabLabel));
+        RaisePropertyChanged(nameof(ModCatalogTabLabel));
+        RaisePropertyChanged(nameof(InstalledModsTabLabel));
+        RaisePropertyChanged(nameof(ModPageLabel));
+        RaisePropertyChanged(nameof(ModDetailToggleLabel));
+        RaisePropertyChanged(nameof(PlayMapButtonText));
         if (!CanApplyUpdate)
             UpdateStatusText = CurrentVersionDisplay;
     }
@@ -1037,7 +1231,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (catRes.Success && catRes.Data is not null)
         {
             _allCatalogMods = catRes.Data.ToList();
-            FilterCatalogMods();
+            RaisePropertyChanged(nameof(ModCatalogTabLabel));
+            ApplyCatalogFilterAndPaging(resetPage: true);
         }
         else
         {
@@ -1048,9 +1243,8 @@ public sealed partial class MainViewModel : ObservableObject
         PopulateInstanceEditor(SelectedInstance);
     }
 
-    private void FilterCatalogMods()
+    private void ApplyCatalogFilterAndPaging(bool resetPage)
     {
-        CatalogMods.Clear();
         IEnumerable<ModCatalogItem> items = _allCatalogMods;
         if (!string.IsNullOrWhiteSpace(ModSearchQuery))
         {
@@ -1058,25 +1252,137 @@ public sealed partial class MainViewModel : ObservableObject
             items = items.Where(m =>
                 m.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 m.Author.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                m.Description.Contains(q, StringComparison.OrdinalIgnoreCase));
+                m.Description.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                m.Tags.Any(t => t.Contains(q, StringComparison.OrdinalIgnoreCase)));
         }
 
-        foreach (var item in items)
+        items = (_selectedModSort?.Value ?? "DOWNLOADS_DESC") switch
+        {
+            "LIKES_DESC" => items.OrderByDescending(m => m.Likes).ThenByDescending(m => m.DownloadCount).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase),
+            "NEWEST_DESC" => items.OrderByDescending(m => m.UpdatedAtUtc ?? DateTimeOffset.MinValue).ThenByDescending(m => m.DownloadCount),
+            "NAME_ASC" => items.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase),
+            _ => items.OrderByDescending(m => m.IsPinned).ThenByDescending(m => m.DownloadCount).ThenByDescending(m => m.Likes)
+        };
+
+        var filtered = items.ToList();
+        _modTotalFilteredCount = filtered.Count;
+        var totalPages = ModTotalPages;
+        if (resetPage || ModCurrentPage > totalPages)
+            _modCurrentPage = 1;
+
+        CatalogMods.Clear();
+        foreach (var item in filtered.Skip((_modCurrentPage - 1) * ModPageSize).Take(ModPageSize))
             CatalogMods.Add(item);
+
+        RaisePropertyChanged(nameof(ModCurrentPage));
+        RaisePropertyChanged(nameof(HasPrevModPage));
+        RaisePropertyChanged(nameof(HasNextModPage));
+        RaisePropertyChanged(nameof(ShowModPagination));
+        RaisePropertyChanged(nameof(ModPageLabel));
+        RaisePropertyChanged(nameof(HasNoCatalogMods));
     }
 
     private void RefreshInstalledModsList()
     {
+        _allInstalledMods = [];
+        if (IsGamePathValid)
+        {
+            var res = _modService.GetInstalledMods(GamePath, _allCatalogMods);
+            if (res.Success && res.Data is not null)
+                _allInstalledMods = res.Data.ToList();
+        }
+
+        RaisePropertyChanged(nameof(InstalledModsTabLabel));
+        FilterInstalledMods();
+        SyncModDetailInstalledState();
+    }
+
+    private void FilterInstalledMods()
+    {
         InstalledMods.Clear();
-        if (!IsGamePathValid)
-            return;
+        IEnumerable<InstalledModView> items = _allInstalledMods;
+        if (!string.IsNullOrWhiteSpace(InstalledModSearchQuery))
+        {
+            var q = InstalledModSearchQuery.Trim();
+            items = items.Where(m =>
+                m.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                m.Author.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                m.SourceName.Contains(q, StringComparison.OrdinalIgnoreCase));
+        }
 
-        var res = _modService.GetInstalledMods(GamePath, _allCatalogMods);
-        if (!res.Success || res.Data is null)
-            return;
-
-        foreach (var mod in res.Data)
+        foreach (var mod in items)
             InstalledMods.Add(mod);
+
+        RaisePropertyChanged(nameof(HasNoInstalledMods));
+    }
+
+    private InstalledModView? FindInstalledMatch(ModCatalogItem catalog) =>
+        _allInstalledMods.FirstOrDefault(m =>
+            m.Id.Equals(catalog.Id, StringComparison.OrdinalIgnoreCase) ||
+            m.DisplayName.Equals(catalog.Name, StringComparison.OrdinalIgnoreCase));
+
+    private ModCatalogItem? FindCatalogMatch(InstalledModView installed) =>
+        _allCatalogMods.FirstOrDefault(c =>
+            c.Id.Equals(installed.Id, StringComparison.OrdinalIgnoreCase) ||
+            c.Name.Equals(installed.DisplayName, StringComparison.OrdinalIgnoreCase));
+
+    private void ShowModDetail(ModCatalogItem? catalog, InstalledModView? installed)
+    {
+        _detailCatalogMod = catalog;
+        _detailInstalledMod = installed;
+        HasSelectedModDetail = catalog is not null || installed is not null;
+        if (!HasSelectedModDetail)
+            return;
+
+        ModDetailName = installed?.DisplayName ?? catalog?.Name ?? string.Empty;
+        ModDetailVersion = installed?.Version ?? catalog?.Version ?? "-";
+        ModDetailAuthor = !string.IsNullOrWhiteSpace(catalog?.Author) ? catalog.Author : installed?.Author ?? "-";
+        ModDetailSourceName = !string.IsNullOrWhiteSpace(catalog?.SourceName) ? catalog.SourceName : installed?.SourceName ?? "-";
+        ModDetailImageUrl = catalog?.ImageUrl;
+        var desc = !string.IsNullOrWhiteSpace(catalog?.FullDescription)
+            ? catalog.FullDescription
+            : catalog?.Description;
+        ModDetailDescription = string.IsNullOrWhiteSpace(desc) ? Loc.Get("ModNoDescription") : desc;
+        ModDetailDownloadsDisplay = catalog is not null && catalog.DownloadCount > 0 ? $"{catalog.DownloadCount:N0}" : "-";
+        ModDetailLikesDisplay = catalog is not null && catalog.Likes > 0 ? $"{catalog.Likes:N0}" : "-";
+        ModDetailUpdatedDisplay = catalog?.UpdatedAtUtc is { } dt ? dt.ToLocalTime().ToString("yyyy-MM-dd") : "-";
+        ModDetailSourceUrl = !string.IsNullOrWhiteSpace(catalog?.SourceUrl) ? catalog.SourceUrl : installed?.SourceUrl ?? string.Empty;
+        ModDetailProjectUrl = catalog?.ProjectUrl ?? string.Empty;
+
+        ModDetailTags.Clear();
+        if (catalog is not null)
+        {
+            foreach (var tag in catalog.Tags)
+                ModDetailTags.Add(tag);
+        }
+
+        RaiseModDetailActionProperties();
+    }
+
+    private void SyncModDetailInstalledState()
+    {
+        if (!HasSelectedModDetail)
+            return;
+
+        if (_detailCatalogMod is not null)
+            _detailInstalledMod = FindInstalledMatch(_detailCatalogMod);
+        else if (_detailInstalledMod is not null)
+            _detailInstalledMod = _allInstalledMods.FirstOrDefault(m => m.Id.Equals(_detailInstalledMod.Id, StringComparison.OrdinalIgnoreCase));
+
+        if (_detailCatalogMod is null && _detailInstalledMod is null)
+            HasSelectedModDetail = false;
+        else
+            RaiseModDetailActionProperties();
+    }
+
+    private void RaiseModDetailActionProperties()
+    {
+        RaisePropertyChanged(nameof(HasModDetailTags));
+        RaisePropertyChanged(nameof(ModDetailCanInstall));
+        RaisePropertyChanged(nameof(ModDetailIsInstalled));
+        RaisePropertyChanged(nameof(ModDetailCanUpdate));
+        RaisePropertyChanged(nameof(ModDetailToggleLabel));
+        RaisePropertyChanged(nameof(PlayMapButtonText));
     }
 
     private async Task InstallCatalogModAsync(ModCatalogItem? item)
@@ -1475,10 +1781,10 @@ public sealed partial class MainViewModel : ObservableObject
             await InstallTufMapAsync(_detailTufItem);
     }
 
-    private void PlaySelectedDetailMap()
+    private async Task PlaySelectedDetailMapAsync()
     {
         if (_detailInstalledMap is not null)
-            LaunchMap(_detailInstalledMap);
+            await LaunchMapAsync(_detailInstalledMap);
     }
 
     private void OpenSelectedMapFolder()
@@ -1518,9 +1824,11 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private void LaunchMap(InstalledMapRecord? map)
+    private async Task LaunchMapAsync(InstalledMapRecord? map)
     {
-        if (map is null) return;
+        if (map is null || IsLaunchingMap)
+            return;
+
         ClearError();
 
         var charts = _mapService.GetMapChartFiles(map);
@@ -1543,34 +1851,67 @@ public sealed partial class MainViewModel : ObservableObject
             chosenRelativePath = picker.SelectedChart.RelativePath;
         }
 
-        // Auto-refresh bundled bridge DLL when game is stopped so bridge updates apply without manual reinstall.
-        IsBridgeModInstalled = _modService.IsBridgeModInstalled(GamePath);
-        if (IsBridgeModInstalled && !IsGameRunning)
-        {
-            var bridgeDir = Path.Combine(AppContext.BaseDirectory, "Resources", "BridgeMod");
-            _ = _modService.InstallBridgeMod(GamePath, bridgeDir, isGameRunning: false);
-        }
-        else if (IsUmmInstalled && !IsBridgeModInstalled && !IsGameRunning)
-        {
-            var installChoice = MessageBox.Show(
-                Loc.Get("ConfirmBridgeBody"),
-                Loc.Get("ConfirmBridgeTitle"),
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
+        IsLaunchingMap = true;
+        IsProgressVisible = true;
+        IsProgressIndeterminate = true;
+        ProgressLabel = CoreStrings.T($"Opening '{map.Title}' in ADOFAI...", $"'{map.Title}' 맵을 얼불춤에서 여는 중...");
 
-            if (installChoice == MessageBoxResult.Yes)
-                InstallBridgeMod();
-        }
-
-        var res = _mapService.LaunchMap(map.Id, GamePath, MapLaunchArgsTemplate, chosenRelativePath, IsBridgeModInstalled);
-        if (!res.Success || res.Data is null)
+        try
         {
-            SetError(res.Message, res.ErrorDetail);
-            return;
-        }
+            var wasRunning = _gameProcessService.IsGameRunning;
 
-        try { Clipboard.SetText(res.Data); } catch { }
-        NotifyStatus(res.Message);
+            // Auto-refresh bundled bridge DLL when game is stopped so bridge updates apply without manual reinstall.
+            IsBridgeModInstalled = _modService.IsBridgeModInstalled(GamePath);
+            if (IsBridgeModInstalled && !wasRunning)
+            {
+                var bridgeDir = Path.Combine(AppContext.BaseDirectory, "Resources", "BridgeMod");
+                _ = _modService.InstallBridgeMod(GamePath, bridgeDir, isGameRunning: false);
+            }
+            else if (IsUmmInstalled && !IsBridgeModInstalled && !wasRunning)
+            {
+                var installChoice = MessageBox.Show(
+                    Loc.Get("ConfirmBridgeBody"),
+                    Loc.Get("ConfirmBridgeTitle"),
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (installChoice == MessageBoxResult.Yes)
+                    InstallBridgeMod();
+            }
+
+            var res = _mapService.LaunchMap(map.Id, GamePath, MapLaunchArgsTemplate, chosenRelativePath, IsBridgeModInstalled);
+            if (!res.Success || res.Data is null)
+            {
+                SetError(res.Message, res.ErrorDetail);
+                return;
+            }
+
+            try { Clipboard.SetText(res.Data); } catch { }
+            NotifyStatus(res.Message);
+
+            if (wasRunning && IsBridgeModInstalled)
+            {
+                _gameProcessService.BringGameWindowToFront();
+
+                // Wait briefly until BridgeMod consumes pending-map-launch.json so rapid clicks cannot overlap.
+                var deadline = DateTime.UtcNow.AddSeconds(3.5);
+                while (DateTime.UtcNow < deadline && File.Exists(_paths.PendingMapLaunchFile))
+                    await Task.Delay(150);
+
+                // Short settle cooldown after BridgeMod picks up the request.
+                await Task.Delay(450);
+            }
+            else
+            {
+                // Cooldown while ADOFAI boots up to prevent accidental double-clicks.
+                await Task.Delay(1800);
+            }
+        }
+        finally
+        {
+            IsProgressVisible = false;
+            IsLaunchingMap = false;
+        }
     }
 
     private void DeleteMap(InstalledMapRecord? map)

@@ -89,9 +89,17 @@ public sealed class ModCatalogItem
     public string Author { get; set; } = string.Empty;
     public string SourceName { get; set; } = string.Empty;
     public string SourceUrl { get; set; } = string.Empty;
+    public string ProjectUrl { get; set; } = string.Empty;
     public string DownloadUrl { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
     public string Description { get; set; } = string.Empty;
+    public string FullDescription { get; set; } = string.Empty;
+    public int DownloadCount { get; set; }
+    public int Likes { get; set; }
+    public bool IsPinned { get; set; }
+    public DateTimeOffset? UpdatedAtUtc { get; set; }
     public List<string> Tags { get; set; } = [];
+    public bool HasSourceUrl => !string.IsNullOrWhiteSpace(SourceUrl) && SourceUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed class ModCatalogDocument

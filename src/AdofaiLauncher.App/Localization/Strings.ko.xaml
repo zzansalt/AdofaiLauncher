@@ -71,6 +71,22 @@
     <sys:String x:Key="LabelCreatorPrefix"> · 제작자: </sys:String>
     <sys:String x:Key="LabelUpdatePrefix">업데이트 v</sys:String>
     <sys:String x:Key="LabelModsCountFormat">모드 {0}개</sys:String>
+    <sys:String x:Key="TabModCatalogFormat">TUF 모드 ({0})</sys:String>
+    <sys:String x:Key="TabInstalledModsFormat">설치된 모드 ({0})</sys:String>
+    <sys:String x:Key="InstalledModSearchPlaceholder">설치된 모드 검색</sys:String>
+    <sys:String x:Key="InstalledModsEmpty">설치된 모드가 없습니다</sys:String>
+    <sys:String x:Key="ModCatalogEmpty">검색 조건에 맞는 모드가 없습니다</sys:String>
+    <sys:String x:Key="ModDetailEmptyHint">목록에서 모드를 선택하면 상세 설명, 태그, 설치 정보가 표시됩니다</sys:String>
+    <sys:String x:Key="ModSortDownloads">다운로드순</sys:String>
+    <sys:String x:Key="ModSortLikes">인기순</sys:String>
+    <sys:String x:Key="ModSortNewest">최신순</sys:String>
+    <sys:String x:Key="ModSortName">이름순</sys:String>
+    <sys:String x:Key="LabelDownloads">다운로드</sys:String>
+    <sys:String x:Key="LabelLikes">좋아요</sys:String>
+    <sys:String x:Key="LabelUpdated">업데이트</sys:String>
+    <sys:String x:Key="LabelModDescription">상세 설명</sys:String>
+    <sys:String x:Key="ModNoDescription">등록된 설명이 없습니다</sys:String>
+    <sys:String x:Key="BtnOpenProject">프로젝트</sys:String>
 
     <!-- Maps -->
     <sys:String x:Key="MapsTitle">맵 관리</sys:String>
@@ -89,6 +105,7 @@
     <sys:String x:Key="CheckFavoritesOnly">즐겨찾기만</sys:String>
     <sys:String x:Key="InstalledMapsEmpty">설치된 맵이 없습니다</sys:String>
     <sys:String x:Key="BtnPlay">실행</sys:String>
+    <sys:String x:Key="BtnOpeningMap">여는 중...</sys:String>
     <sys:String x:Key="SortNewest">최신순</sys:String>
     <sys:String x:Key="SortLikes">인기순</sys:String>
     <sys:String x:Key="SortClears">클리어순</sys:String>
@@ -152,7 +169,7 @@
     <sys:String x:Key="GeneralSettingsTitle">언어 및 일반 설정</sys:String>
     <sys:String x:Key="LabelLanguage">언어 (Language)</sys:String>
     <sys:String x:Key="LabelTheme">테마</sys:String>
-    <sys:String x:Key="LabelModCatalogUrl">모드 카탈로그 JSON 주소 (비워두면 기본 내장 카탈로그 사용)</sys:String>
+    <sys:String x:Key="LabelModCatalogUrl">모드 카탈로그 JSON 주소 (비워두면 TUF Mods 자동 연동)</sys:String>
     <sys:String x:Key="LabelTufApiUrl">TUF API 주소</sys:String>
     <sys:String x:Key="LabelMapArgsTemplate">맵 실행 인자 템플릿 (선택, {path} 치환)</sys:String>
     <sys:String x:Key="LabelUpdateRepoUrl">업데이트 저장소 주소</sys:String>

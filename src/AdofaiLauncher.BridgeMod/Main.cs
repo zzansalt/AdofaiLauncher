@@ -22,6 +22,9 @@ namespace AdofaiLauncherBridge
         private static LaunchStage _stage = LaunchStage.Idle;
         private static float _pollTimer;
         private static float _stageTimer;
+        private static bool _requestedExitPlayMode;
+        private static string _lastOpenedPath;
+        private static DateTime _lastOpenedUtc = DateTime.MinValue;
 
         private static Type _adoBaseType;
         private static Type _scnEditorType;
@@ -32,6 +35,14 @@ namespace AdofaiLauncherBridge
         private static MethodInfo _goToLevelEditorMethod;
         private static MethodInfo _sceneManagerLoadSceneMethod;
         private static FieldInfo _editorInstanceField;
+        private static FieldInfo _editorInitializedField;
+        private static FieldInfo _editorIsLoadingField;
+        private static FieldInfo _editorChangingStateField;
+        private static FieldInfo _editorShowingPopupField;
+        private static PropertyInfo _editorPlayModeProp;
+        private static PropertyInfo _editorUnsavedChangesProp;
+        private static MethodInfo _editorSwitchToEditModeMethod;
+        private static MethodInfo _editorClearPopupBlockerMethod;
         private static MethodInfo _openLevelMethod;
         private static bool _reflectionResolved;
 
@@ -67,7 +78,7 @@ namespace AdofaiLauncherBridge
                 return;
 
             _pollTimer += dt;
-            if (_pollTimer >= 0.45f)
+            if (_pollTimer >= 0.25f)
             {
                 _pollTimer = 0f;
                 TryConsumePendingFile(modEntry);
@@ -111,6 +122,15 @@ namespace AdofaiLauncherBridge
 
         private static void StepWaitForGameReady(UnityModManager.ModEntry modEntry)
         {
+            // If level editor is already live, jump directly to editor-ready handling.
+            if (GetLiveEditorInstance() != null)
+            {
+                _stage = LaunchStage.OpenInEditor;
+                _stageTimer = 0f;
+                _requestedExitPlayMode = false;
+                return;
+            }
+
             var sceneName = _sceneNameProp?.GetValue(null) as string ?? string.Empty;
             var isIntro = _isIntroProp != null && (bool)_isIntroProp.GetValue(null);
 
@@ -130,14 +150,6 @@ namespace AdofaiLauncherBridge
             // Wait a brief moment after scene becomes active before switching to editor.
             if (_stageTimer < 0.6f)
                 return;
-
-            var editor = GetLiveEditorInstance();
-            if (editor != null)
-            {
-                _stage = LaunchStage.OpenInEditor;
-                _stageTimer = 0f;
-                return;
-            }
 
             var controller = GetLiveControllerInstance();
             if (controller != null && _goToLevelEditorMethod != null)
@@ -177,19 +189,17 @@ namespace AdofaiLauncherBridge
 
             _stage = LaunchStage.OpenInEditor;
             _stageTimer = 0f;
+            _requestedExitPlayMode = false;
         }
 
         private static void StepOpenInEditor(UnityModManager.ModEntry modEntry)
         {
-            // Give scnEditor.Start() a short settle window before opening the level.
-            if (_stageTimer < 0.45f)
-                return;
-
             var editor = GetLiveEditorInstance();
             if (editor == null)
             {
                 _stage = LaunchStage.WaitForEditor;
                 _stageTimer = 0f;
+                _requestedExitPlayMode = false;
                 return;
             }
 
@@ -200,7 +210,58 @@ namespace AdofaiLauncherBridge
                 return;
             }
 
+            var isInitialized = _editorInitializedField == null || (_editorInitializedField.GetValue(editor) is bool init && init);
+            var isLoading = _editorIsLoadingField != null && (_editorIsLoadingField.GetValue(editor) is bool loading && loading);
+            var changingState = _editorChangingStateField != null && _editorChangingStateField.GetValue(editor) is int cs ? cs : 0;
+
+            if (!isInitialized || isLoading || changingState != 0)
+            {
+                if (_stageTimer > 15f)
+                {
+                    modEntry.Logger.Error("Timed out waiting for level editor to become idle.");
+                    ResetPending();
+                }
+                return;
+            }
+
+            // If the user is currently play-testing inside the editor, switch back to edit mode first.
+            var isPlayMode = _editorPlayModeProp != null && (_editorPlayModeProp.GetValue(editor) is bool pm && pm);
+            if (isPlayMode)
+            {
+                if (!_requestedExitPlayMode && _editorSwitchToEditModeMethod != null)
+                {
+                    _requestedExitPlayMode = true;
+                    _stageTimer = 0f;
+                    modEntry.Logger.Log("Editor is in play mode; switching to edit mode before opening chart.");
+                    _editorSwitchToEditModeMethod.Invoke(editor, new object[] { false });
+                }
+                else if (_stageTimer > 10f)
+                {
+                    modEntry.Logger.Warning("Timed out waiting for editor to exit play mode.");
+                    ResetPending();
+                }
+                return;
+            }
+
+            // Brief settle window after entering editor or exiting play mode.
+            if (_stageTimer < 0.25f)
+                return;
+
+            // Clear unsavedChanges and any blocking popup so OpenLevel never stalls on a modal dialog.
+            if (_editorUnsavedChangesProp != null && _editorUnsavedChangesProp.CanWrite)
+            {
+                try { _editorUnsavedChangesProp.SetValue(editor, false); } catch { }
+            }
+
+            var showingPopup = _editorShowingPopupField != null && (_editorShowingPopupField.GetValue(editor) is bool sp && sp);
+            if (showingPopup && _editorClearPopupBlockerMethod != null)
+            {
+                try { _editorClearPopupBlockerMethod.Invoke(editor, null); } catch { }
+            }
+
             var pathToOpen = _pendingMapPath;
+            _lastOpenedPath = pathToOpen;
+            _lastOpenedUtc = DateTime.UtcNow;
             ResetPending();
 
             modEntry.Logger.Log($"Opening chart: {pathToOpen}");
@@ -229,9 +290,21 @@ namespace AdofaiLauncherBridge
 
         private static void QueueMap(string path, UnityModManager.ModEntry modEntry)
         {
+            // Ignore duplicate rapid triggers for the exact same chart within 1.2 seconds.
+            if (string.Equals(_pendingMapPath, path, StringComparison.OrdinalIgnoreCase) && _stage != LaunchStage.Idle)
+                return;
+
+            if (string.Equals(_lastOpenedPath, path, StringComparison.OrdinalIgnoreCase) &&
+                (DateTime.UtcNow - _lastOpenedUtc).TotalSeconds < 1.2)
+            {
+                modEntry.Logger.Log($"Ignored duplicate rapid launch request: {path}");
+                return;
+            }
+
             _pendingMapPath = path;
             _stage = LaunchStage.WaitForGameReady;
             _stageTimer = 0f;
+            _requestedExitPlayMode = false;
             modEntry.Logger.Log($"Received map launch request: {path}");
         }
 
@@ -240,6 +313,7 @@ namespace AdofaiLauncherBridge
             _pendingMapPath = null;
             _stage = LaunchStage.Idle;
             _stageTimer = 0f;
+            _requestedExitPlayMode = false;
         }
 
         private static bool EnsureReflection()
@@ -265,7 +339,16 @@ namespace AdofaiLauncherBridge
             _isIntroProp = _adoBaseType.GetProperty("playerIsOnIntroScene", anyStatic);
             _controllerInstanceProp = _scrControllerType?.GetProperty("instance", anyStatic);
             _goToLevelEditorMethod = _adoBaseType.GetMethod("GoToLevelEditor", anyInst, null, Type.EmptyTypes, null);
+
             _editorInstanceField = _scnEditorType.GetField("instance", anyStatic);
+            _editorInitializedField = _scnEditorType.GetField("initialized", anyInst);
+            _editorIsLoadingField = _scnEditorType.GetField("isLoading", anyInst);
+            _editorChangingStateField = _scnEditorType.GetField("changingState", anyInst);
+            _editorShowingPopupField = _scnEditorType.GetField("showingPopup", anyInst);
+            _editorPlayModeProp = _scnEditorType.GetProperty("playMode", anyInst);
+            _editorUnsavedChangesProp = _scnEditorType.GetProperty("unsavedChanges", anyInst);
+            _editorSwitchToEditModeMethod = _scnEditorType.GetMethod("SwitchToEditMode", anyInst, null, new[] { typeof(bool) }, null);
+            _editorClearPopupBlockerMethod = _scnEditorType.GetMethod("ClearPopupBlocker", anyInst, null, Type.EmptyTypes, null);
             _openLevelMethod = _scnEditorType.GetMethod("OpenLevel", anyInst, null, new[] { typeof(string) }, null);
 
             var sceneMgrType = AppDomain.CurrentDomain.GetAssemblies()

@@ -290,7 +290,8 @@ public sealed class ModService
             }
             else
             {
-                await HttpDownloadHelper.DownloadFileAsync(_httpClient, item.DownloadUrl, tempZip, operationName, progress, cancellationToken);
+                var resolvedUrl = await ResolveDownloadUrlAsync(item.DownloadUrl, cancellationToken);
+                await HttpDownloadHelper.DownloadFileAsync(_httpClient, resolvedUrl, tempZip, operationName, progress, cancellationToken);
             }
 
             progress?.Report(new DownloadProgress(operationName, 0, null, CoreStrings.T("Validating and extracting ZIP...", "ZIP 검증 및 압축 해제 중...")));
@@ -467,6 +468,70 @@ public sealed class ModService
         {
             return null;
         }
+    }
+
+    public static string? TryBuildGitHubReleaseApiUrl(string url)
+    {
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) ||
+            !uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var parts = uri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 5 &&
+            parts[2].Equals("releases", StringComparison.OrdinalIgnoreCase) &&
+            parts[3].Equals("tag", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"https://api.github.com/repos/{parts[0]}/{parts[1]}/releases/tags/{parts[4]}";
+        }
+
+        if (parts.Length == 4 &&
+            parts[2].Equals("releases", StringComparison.OrdinalIgnoreCase) &&
+            parts[3].Equals("latest", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"https://api.github.com/repos/{parts[0]}/{parts[1]}/releases/latest";
+        }
+
+        return null;
+    }
+
+    private async Task<string> ResolveDownloadUrlAsync(string rawUrl, CancellationToken cancellationToken)
+    {
+        var apiUrl = TryBuildGitHubReleaseApiUrl(rawUrl);
+        if (apiUrl is null)
+            return rawUrl;
+
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, apiUrl);
+            req.Headers.UserAgent.ParseAdd("AdofaiLauncher/1.0");
+            using var resp = await _httpClient.SendAsync(req, cancellationToken);
+            if (!resp.IsSuccessStatusCode)
+                return rawUrl;
+
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(cancellationToken));
+            if (doc.RootElement.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var asset in assets.EnumerateArray())
+                {
+                    if (asset.TryGetProperty("browser_download_url", out var dl) && dl.ValueKind == JsonValueKind.String)
+                    {
+                        var candidate = dl.GetString();
+                        if (!string.IsNullOrWhiteSpace(candidate) && candidate.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                            return candidate;
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            // Fall back to original URL if GitHub API lookup fails.
+        }
+
+        return rawUrl;
     }
 
     private static string FirstNonEmpty(params string?[] values) =>

@@ -2,7 +2,7 @@
   "Id": "AdofaiLauncherBridge",
   "DisplayName": "AdofaiLauncher Map Bridge",
   "Author": "AdofaiLauncher",
-  "Version": "1.0.0",
+  "Version": "1.0.1",
   "AssemblyName": "AdofaiLauncherBridge.dll",
   "EntryMethod": "AdofaiLauncherBridge.Main.Load"
 }

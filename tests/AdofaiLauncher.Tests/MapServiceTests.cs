@@ -142,4 +142,57 @@ public sealed class MapServiceTests
         var traversal = mapService.LaunchMap(imported.Data!.Id, ws.FakeGameDir, selectedRelativeChartFile: "..\\..\\evil.adofai");
         Assert.False(traversal.Success);
     }
+
+    [Fact]
+    public void TufProvider_ParsesLevelDetail_YouTubeThumbnail_AndSortedLeaderboard()
+    {
+        Assert.Equal("LIKES_DESC", new TufSearchFilter().SortBy);
+        Assert.Equal("jsNqtPKDaXQ", TufApiMapProvider.ExtractYouTubeVideoId("https://youtu.be/jsNqtPKDaXQ"));
+        Assert.Equal("moeMThNlikw", TufApiMapProvider.ExtractYouTubeVideoId("https://www.youtube.com/watch?v=moeMThNlikw&t=12"));
+        Assert.Equal("https://img.youtube.com/vi/jsNqtPKDaXQ/hqdefault.jpg", TufApiMapProvider.BuildYouTubeThumbnailUrl("https://youtu.be/jsNqtPKDaXQ"));
+        Assert.Equal(string.Empty, TufApiMapProvider.BuildYouTubeThumbnailUrl("https://example.com/not-youtube"));
+
+        const string levelJson = """
+        {
+          "level": {
+            "id": 3042,
+            "song": "R",
+            "artist": "Plum",
+            "difficulty": { "name": "P12" },
+            "videoLink": "https://youtu.be/jsNqtPKDaXQ",
+            "workshopLink": "https://steamcommunity.com/sharedfiles/filedetails/?id=2301231290",
+            "bpm": 180,
+            "tilecount": 726,
+            "levelLengthInMs": 138916,
+            "clears": 971,
+            "likes": 162,
+            "downloadCount": 3556,
+            "levelCredits": [{ "creator": { "name": "CharterA" } }],
+            "tags": [{ "name": "Tech" }, { "name": "Full VFX" }]
+          }
+        }
+        """;
+
+        const string passesJson = """
+        [
+          { "player": { "name": "Second", "country": "KR" }, "accuracy": 0.992, "scoreV2": 28.5, "speed": 1.0, "videoLink": "https://youtu.be/11111111111" },
+          { "player": { "name": "HiddenPlayer", "country": "US" }, "accuracy": 1.0, "scoreV2": 999.0, "isDeleted": true },
+          { "player": { "name": "TopPlayer", "country": "US" }, "accuracy": 1.0, "scoreV2": 33.8, "speed": 1.25, "isWorldsFirst": true, "videoLink": "https://youtu.be/22222222222" }
+        ]
+        """;
+
+        var detail = TufApiMapProvider.ParseLevelDetailJson(levelJson, passesJson);
+        Assert.Equal("R", detail.Title);
+        Assert.Equal("P12", detail.Difficulty);
+        Assert.Equal(180, detail.Bpm);
+        Assert.Equal(726, detail.TileCount);
+        Assert.Equal("https://img.youtube.com/vi/jsNqtPKDaXQ/hqdefault.jpg", detail.VideoThumbnailUrl);
+        Assert.Equal(["Tech", "Full VFX"], detail.Tags);
+        Assert.Equal(2, detail.Leaderboard.Count);
+        Assert.Equal(1, detail.Leaderboard[0].Rank);
+        Assert.Equal("TopPlayer", detail.Leaderboard[0].PlayerName);
+        Assert.Equal("WF", detail.Leaderboard[0].Flags);
+        Assert.Equal("100.00%", detail.Leaderboard[0].AccuracyDisplay);
+        Assert.Equal("1.25x", detail.Leaderboard[0].SpeedDisplay);
+    }
 }

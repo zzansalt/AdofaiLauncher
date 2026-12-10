@@ -96,6 +96,26 @@
     <sys:String x:Key="SortDiffAsc">난이도 낮은순</sys:String>
     <sys:String x:Key="PageFormat">{0} / {1} 페이지 (총 {2:N0}개)</sys:String>
     <sys:String x:Key="PageSimpleFormat">{0} 페이지</sys:String>
+    <sys:String x:Key="TabTufSearch">TUF 검색</sys:String>
+    <sys:String x:Key="TabInstalledMapsFormat">설치된 맵 ({0})</sys:String>
+    <sys:String x:Key="MapDetailEmptyHint">목록에서 맵을 선택하면 미리보기 영상, 채보 정보, 리더보드가 표시됩니다</sys:String>
+    <sys:String x:Key="BtnWatchVideo">영상 보기</sys:String>
+    <sys:String x:Key="BtnOpenTuf">TUF 열기</sys:String>
+    <sys:String x:Key="BtnWorkshop">창작마당</sys:String>
+    <sys:String x:Key="LabelBpm">BPM</sys:String>
+    <sys:String x:Key="LabelTiles">타일 수</sys:String>
+    <sys:String x:Key="LabelLength">길이</sys:String>
+    <sys:String x:Key="LabelClears">클리어</sys:String>
+    <sys:String x:Key="LeaderboardTitle">상위 클리어 리더보드</sys:String>
+    <sys:String x:Key="LeaderboardLoading">영상 및 리더보드를 불러오는 중...</sys:String>
+    <sys:String x:Key="LeaderboardEmpty">아직 등록된 TUF 클리어 기록이 없습니다</sys:String>
+    <sys:String x:Key="LeaderboardLocalHint">외부 ZIP 맵은 TUF 리더보드가 연동되지 않습니다</sys:String>
+    <sys:String x:Key="ColRank">#</sys:String>
+    <sys:String x:Key="ColPlayer">플레이어</sys:String>
+    <sys:String x:Key="ColAcc">정확도</sys:String>
+    <sys:String x:Key="ColSpeed">배속</sys:String>
+    <sys:String x:Key="ColScore">점수</sys:String>
+    <sys:String x:Key="LabelInstalledBadge">설치됨</sys:String>
 
     <!-- Instances -->
     <sys:String x:Key="InstancesTitle">인스턴스 관리</sys:String>

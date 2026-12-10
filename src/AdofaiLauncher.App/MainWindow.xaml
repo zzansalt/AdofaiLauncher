@@ -628,22 +628,8 @@
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                                         <TextBlock Text="{DynamicResource ModCatalogTitle}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10" />
-                                        <Grid>
-                                            <TextBox x:Name="ModSearchBox" Text="{Binding ModSearchQuery, UpdateSourceTrigger=PropertyChanged}" />
-                                            <TextBlock Text="{DynamicResource ModSearchPlaceholder}" Foreground="{DynamicResource TextMuted}" FontSize="12.5"
-                                                       Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Text, ElementName=ModSearchBox}" Value="">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Grid>
+                                        <TextBox x:Name="ModSearchBox" Text="{Binding ModSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                                 Tag="{DynamicResource ModSearchPlaceholder}" />
                                     </StackPanel>
                                     <ListBox ItemsSource="{Binding CatalogMods}" Background="Transparent" BorderThickness="0"
                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
@@ -680,261 +666,484 @@
                         </Grid>
                     </Grid>
 
-                    <!-- ========== VIEW 2: MAPS (TUF + INSTALLED + ZIP) ========== -->
+                    <!-- ========== VIEW 2: MAPS (MASTER-DETAIL: TUF / INSTALLED + INSPECTOR) ========== -->
                     <Grid Margin="24,16,24,20" Visibility="{Binding IsMapsSelected, Converter={StaticResource BoolToVis}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
+                        <!-- Top Header with Segmented Switcher -->
                         <Grid Grid.Row="0" Margin="0,0,0,16">
-                            <StackPanel>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{DynamicResource MapsTitle}" FontSize="22" FontWeight="SemiBold" />
                                 <TextBlock Text="{DynamicResource MapsSubtitle}"
                                            Foreground="{DynamicResource TextMuted}" FontSize="13" Margin="0,4,0,0" />
                             </StackPanel>
-                            <Button Content="{DynamicResource BtnImportMapZip}" Command="{Binding ImportExternalMapZipCommand}"
-                                    Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Background="{DynamicResource SecondaryBtnBg}" BorderBrush="{DynamicResource BorderSubtle}"
+                                        BorderThickness="1" CornerRadius="10" Padding="4" Margin="0,0,12,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton GroupName="MapsSubTab" Content="{DynamicResource TabTufSearch}"
+                                                     IsChecked="{Binding IsTufTabSelected}" Style="{StaticResource SegmentedTabRadio}" />
+                                        <RadioButton GroupName="MapsSubTab" Content="{Binding InstalledMapsTabLabel}"
+                                                     IsChecked="{Binding IsInstalledMapsTabSelected}" Style="{StaticResource SegmentedTabRadio}" Margin="4,0,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Button Content="{DynamicResource BtnImportMapZip}" Command="{Binding ImportExternalMapZipCommand}"
+                                        Style="{StaticResource PrimaryButton}" VerticalAlignment="Center" />
+                            </StackPanel>
                         </Grid>
 
+                        <!-- Master-Detail Split -->
                         <Grid Grid.Row="1">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1*" />
+                                <ColumnDefinition Width="1.12*" />
                                 <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="1*" />
+                                <ColumnDefinition Width="0.88*" />
                             </Grid.ColumnDefinitions>
 
-                            <!-- TUF Search -->
+                            <!-- LEFT MASTER PANE -->
                             <Border Grid.Column="0" Style="{StaticResource CardBorder}">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                                        <TextBlock Text="{DynamicResource TufSearchTitle}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10" />
-                                        <Grid Margin="0,0,0,10">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <Grid Margin="0,0,8,0">
-                                                <TextBox x:Name="TufSearchBox" Text="{Binding TufSearchQuery, UpdateSourceTrigger=PropertyChanged}">
+                                <Grid>
+                                    <!-- Sub-view A: TUF Search -->
+                                    <DockPanel Visibility="{Binding IsTufTabSelected, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                            <Grid Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox x:Name="TufSearchBox" Text="{Binding TufSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                                         Tag="{DynamicResource TufSearchPlaceholder}" Margin="0,0,8,0">
                                                     <TextBox.InputBindings>
                                                         <KeyBinding Key="Return" Command="{Binding SearchTufMapsCommand}" />
                                                     </TextBox.InputBindings>
                                                 </TextBox>
-                                                <TextBlock Text="{DynamicResource TufSearchPlaceholder}" Foreground="{DynamicResource TextMuted}" FontSize="12.5"
-                                                           Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Text, ElementName=TufSearchBox}" Value="">
-                                                                    <Setter Property="Visibility" Value="Visible" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
+                                                <Button Grid.Column="1" Content="{DynamicResource BtnSearch}" Command="{Binding SearchTufMapsCommand}"
+                                                        Style="{StaticResource PrimaryButton}" Padding="16,8" />
                                             </Grid>
-                                            <Button Grid.Column="1" Content="{DynamicResource BtnSearch}" Command="{Binding SearchTufMapsCommand}" Style="{StaticResource PrimaryButton}" Padding="16,8" />
-                                        </Grid>
-                                        <Grid Margin="0,0,0,6">
+                                            <Grid Margin="0,0,0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="16" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{DynamicResource LabelDifficulty}" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,8,0" />
+                                                <Border Grid.Column="1" Background="{Binding TufMinDifficultyLabel, Converter={StaticResource DifficultyToBrush}}"
+                                                        CornerRadius="5" Padding="6,2" MinWidth="36" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                    <TextBlock Text="{Binding TufMinDifficultyLabel}" Foreground="White" FontSize="11" FontWeight="SemiBold"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <controls:RangeSlider Grid.Column="2" Minimum="1" Maximum="60"
+                                                                      LowerValue="{Binding TufMinDifficultyLevel, Mode=TwoWay}"
+                                                                      UpperValue="{Binding TufMaxDifficultyLevel, Mode=TwoWay}"
+                                                                      Margin="0,0,8,0" />
+                                                <Border Grid.Column="3" Background="{Binding TufMaxDifficultyLabel, Converter={StaticResource DifficultyToBrush}}"
+                                                        CornerRadius="5" Padding="6,2" MinWidth="36" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding TufMaxDifficultyLabel}" Foreground="White" FontSize="11" FontWeight="SemiBold"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <TextBlock Grid.Column="5" Text="{DynamicResource LabelSort}" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,8,0" />
+                                                <ComboBox Grid.Column="6" ItemsSource="{Binding SortOptions}"
+                                                          SelectedItem="{Binding SelectedTufSort}" Width="132" />
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <!-- Pagination Bar -->
+                                        <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" Visibility="{Binding ShowTufPagination, Converter={StaticResource BoolToVis}}">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="12" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{DynamicResource LabelDifficulty}" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,8,0" />
-                                            <Border Grid.Column="1" Background="{Binding TufMinDifficultyLabel, Converter={StaticResource DifficultyToBrush}}"
-                                                    CornerRadius="5" Padding="6,2" MinWidth="36" VerticalAlignment="Center" Margin="0,0,6,0">
-                                                <TextBlock Text="{Binding TufMinDifficultyLabel}" Foreground="White" FontSize="11" FontWeight="SemiBold"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Border>
-                                            <controls:RangeSlider Grid.Column="2" Minimum="1" Maximum="60"
-                                                                  LowerValue="{Binding TufMinDifficultyLevel, Mode=TwoWay}"
-                                                                  UpperValue="{Binding TufMaxDifficultyLevel, Mode=TwoWay}"
-                                                                  Margin="0,0,6,0" />
-                                            <Border Grid.Column="3" Background="{Binding TufMaxDifficultyLabel, Converter={StaticResource DifficultyToBrush}}"
-                                                    CornerRadius="5" Padding="6,2" MinWidth="36" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding TufMaxDifficultyLabel}" Foreground="White" FontSize="11" FontWeight="SemiBold"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Border>
-                                            <TextBlock Grid.Column="5" Text="{DynamicResource LabelSort}" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,6,0" />
-                                            <ComboBox Grid.Column="6" ItemsSource="{Binding SortOptions}"
-                                                      SelectedItem="{Binding SelectedTufSort}" Width="124" />
+                                            <Button Content="{DynamicResource BtnPrevPage}" Command="{Binding PrevTufPageCommand}" IsEnabled="{Binding HasPrevTufPage}"
+                                                    Style="{StaticResource SecondaryButton}" Padding="12,6" />
+                                            <TextBlock Grid.Column="1" Text="{Binding TufPageLabel}" Foreground="{DynamicResource TextMuted}" FontSize="12.5"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Button Grid.Column="2" Content="{DynamicResource BtnNextPage}" Command="{Binding NextTufPageCommand}" IsEnabled="{Binding HasNextTufPage}"
+                                                    Style="{StaticResource SecondaryButton}" Padding="12,6" />
                                         </Grid>
-                                    </StackPanel>
 
-                                    <!-- Pagination Bar -->
-                                    <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0" Visibility="{Binding ShowTufPagination, Converter={StaticResource BoolToVis}}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Button Content="{DynamicResource BtnPrevPage}" Command="{Binding PrevTufPageCommand}" IsEnabled="{Binding HasPrevTufPage}"
-                                                Style="{StaticResource SecondaryButton}" Padding="12,5" />
-                                        <TextBlock Grid.Column="1" Text="{Binding TufPageLabel}" Foreground="{DynamicResource TextMuted}" FontSize="12.5"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        <Button Grid.Column="2" Content="{DynamicResource BtnNextPage}" Command="{Binding NextTufPageCommand}" IsEnabled="{Binding HasNextTufPage}"
-                                                Style="{StaticResource SecondaryButton}" Padding="12,5" />
-                                    </Grid>
-
-                                    <Grid>
-                                        <TextBlock Text="{DynamicResource TufEmptyHint}"
-                                                   Foreground="{DynamicResource TextMuted}" FontSize="12.5"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                   Visibility="{Binding HasNoTufResults, Converter={StaticResource BoolToVis}}" />
-                                        <ListBox ItemsSource="{Binding TufSearchResults}" Background="Transparent" BorderThickness="0"
-                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8">
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="Auto" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <StackPanel Margin="0,0,12,0">
-                                                                <Grid>
-                                                                    <Grid.ColumnDefinitions>
-                                                                        <ColumnDefinition Width="*" />
-                                                                        <ColumnDefinition Width="Auto" />
-                                                                    </Grid.ColumnDefinitions>
-                                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                                    <Border Grid.Column="1" Background="{Binding Difficulty, Converter={StaticResource DifficultyToBrush}}"
-                                                                            CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                                        <TextBlock Text="{Binding Difficulty}" Foreground="White" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" />
-                                                                    </Border>
-                                                                </Grid>
-                                                                <TextBlock Foreground="{DynamicResource TextSecondary}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0">
-                                                                    <Run Text="{DynamicResource LabelArtistPrefix}" /><Run Text="{Binding Artist}" />
-                                                                    <Run Text="{DynamicResource LabelCreatorPrefix}" /><Run Text="{Binding Author}" />
-                                                                </TextBlock>
-                                                                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
-                                                                    <TextBlock Text="{Binding SourceName}" Foreground="{DynamicResource TextMuted}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                                                    <Viewbox Width="12" Height="12" Margin="0,0,4,0" VerticalAlignment="Center">
-                                                                        <Canvas Width="24" Height="24">
-                                                                            <Path Data="M12,3 V15 M7,10 L12,15 L17,10 M5,19 H19"
-                                                                                  Stroke="{DynamicResource TextMuted}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                                                        </Canvas>
-                                                                    </Viewbox>
-                                                                    <TextBlock Text="{Binding DownloadCount, StringFormat='{}{0:N0}'}" Foreground="{DynamicResource TextMuted}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                                                    <Viewbox Width="12" Height="12" Margin="0,0,4,0" VerticalAlignment="Center">
-                                                                        <Canvas Width="24" Height="24">
-                                                                            <Path Data="M12,2.5 L14.9,8.4 L21.4,9.3 L16.7,13.9 L17.8,20.4 L12,17.3 L6.2,20.4 L7.3,13.9 L2.6,9.3 L9.1,8.4 Z"
-                                                                                  Fill="{StaticResource AccentGold}" />
-                                                                        </Canvas>
-                                                                    </Viewbox>
-                                                                    <TextBlock Text="{Binding Likes, StringFormat='{}{0:N0}'}" Foreground="{DynamicResource TextMuted}" FontSize="11.5" VerticalAlignment="Center" />
-                                                                </StackPanel>
-                                                            </StackPanel>
-                                                            <Button Grid.Column="1" Content="{DynamicResource BtnInstall}" VerticalAlignment="Center"
-                                                                    Command="{Binding DataContext.InstallTufMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                    CommandParameter="{Binding}"
-                                                                    Style="{StaticResource PrimaryButton}" Padding="14,7" />
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-                                    </Grid>
-                                </DockPanel>
-                            </Border>
-
-                            <!-- Installed Maps -->
-                            <Border Grid.Column="2" Style="{StaticResource CardBorder}">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                                        <TextBlock Text="{DynamicResource InstalledMapsTitle}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10" />
                                         <Grid>
+                                            <TextBlock Text="{DynamicResource TufEmptyHint}"
+                                                       Foreground="{DynamicResource TextMuted}" FontSize="13"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Visibility="{Binding HasNoTufResults, Converter={StaticResource BoolToVis}}" />
+                                            <ListBox ItemsSource="{Binding TufSearchResults}" SelectedItem="{Binding SelectedTufMap, Mode=TwoWay}"
+                                                     Background="Transparent" BorderThickness="0"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,8">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <Border Grid.Column="0" Background="{Binding Difficulty, Converter={StaticResource DifficultyToBrush}}"
+                                                                        CornerRadius="6" MinWidth="42" Height="28" Padding="6,0" Margin="0,0,12,0" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Difficulty}" Foreground="White" FontWeight="SemiBold" FontSize="12"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                </Border>
+                                                                <StackPanel Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" />
+                                                                    <TextBlock Foreground="{DynamicResource TextSecondary}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,3,0,0">
+                                                                        <Run Text="{Binding Artist}" /><Run Text=" · " /><Run Text="{Binding Author}" />
+                                                                    </TextBlock>
+                                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                                        <Viewbox Width="12" Height="12" Margin="0,0,4,0" VerticalAlignment="Center">
+                                                                            <Canvas Width="24" Height="24">
+                                                                                <Path Data="M12,3 V15 M7,10 L12,15 L17,10 M5,19 H19"
+                                                                                      Stroke="{DynamicResource TextMuted}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                                                            </Canvas>
+                                                                        </Viewbox>
+                                                                        <TextBlock Text="{Binding DownloadCount, StringFormat='{}{0:N0}'}" Foreground="{DynamicResource TextMuted}" FontSize="11.5" FontFamily="Consolas" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                                                        <Viewbox Width="12" Height="12" Margin="0,0,4,0" VerticalAlignment="Center">
+                                                                            <Canvas Width="24" Height="24">
+                                                                                <Path Data="M12,2.5 L14.9,8.4 L21.4,9.3 L16.7,13.9 L17.8,20.4 L12,17.3 L6.2,20.4 L7.3,13.9 L2.6,9.3 L9.1,8.4 Z"
+                                                                                      Fill="{StaticResource AccentGold}" />
+                                                                            </Canvas>
+                                                                        </Viewbox>
+                                                                        <TextBlock Text="{Binding Likes, StringFormat='{}{0:N0}'}" Foreground="{DynamicResource TextMuted}" FontSize="11.5" FontFamily="Consolas" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                                                        <TextBlock Text="{Binding Clears, StringFormat='{}{0:N0} clears'}" Foreground="{DynamicResource TextMuted}" FontSize="11.5" VerticalAlignment="Center" />
+                                                                    </StackPanel>
+                                                                </StackPanel>
+                                                                <Button Grid.Column="2" Content="{DynamicResource BtnInstall}" VerticalAlignment="Center"
+                                                                        Command="{Binding DataContext.InstallTufMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                        CommandParameter="{Binding}"
+                                                                        Style="{StaticResource PrimaryButton}" Padding="14,7" />
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </Grid>
+                                    </DockPanel>
+
+                                    <!-- Sub-view B: Installed Maps (with Difficulty Badges) -->
+                                    <DockPanel Visibility="{Binding IsInstalledMapsTabSelected, Converter={StaticResource BoolToVis}}">
+                                        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <Grid Margin="0,0,12,0">
-                                                <TextBox x:Name="InstalledMapSearchBox" Text="{Binding InstalledMapSearchQuery, UpdateSourceTrigger=PropertyChanged}" />
-                                                <TextBlock Text="{DynamicResource InstalledMapSearchPlaceholder}" Foreground="{DynamicResource TextMuted}" FontSize="12.5"
-                                                           Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Text, ElementName=InstalledMapSearchBox}" Value="">
-                                                                    <Setter Property="Visibility" Value="Visible" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </Grid>
+                                            <TextBox x:Name="InstalledMapSearchBox" Text="{Binding InstalledMapSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                                     Tag="{DynamicResource InstalledMapSearchPlaceholder}" Margin="0,0,12,0" />
                                             <CheckBox Grid.Column="1" Content="{DynamicResource CheckFavoritesOnly}" IsChecked="{Binding FavoritesOnly}" />
                                         </Grid>
+
+                                        <Grid>
+                                            <TextBlock Text="{DynamicResource InstalledMapsEmpty}" Foreground="{DynamicResource TextMuted}" FontSize="13"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Visibility="{Binding HasNoInstalledMaps, Converter={StaticResource BoolToVis}}" />
+                                            <ListBox ItemsSource="{Binding InstalledMaps}" SelectedItem="{Binding SelectedInstalledMap, Mode=TwoWay}"
+                                                     Background="Transparent" BorderThickness="0"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,8">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <!-- Difficulty Badge (shown when map has a PGU difficulty) -->
+                                                                <Border Grid.Column="0" Background="{Binding Difficulty, Converter={StaticResource DifficultyToBrush}}"
+                                                                        CornerRadius="6" MinWidth="42" Height="28" Padding="6,0" Margin="0,0,12,0" VerticalAlignment="Center">
+                                                                    <Border.Style>
+                                                                        <Style TargetType="Border">
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding Difficulty}" Value="">
+                                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding Difficulty}" Value="-">
+                                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Border.Style>
+                                                                    <TextBlock Text="{Binding Difficulty}" Foreground="White" FontWeight="SemiBold" FontSize="12"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                </Border>
+                                                                <StackPanel Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center">
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" MaxWidth="320" VerticalAlignment="Center" />
+                                                                        <Border Background="{DynamicResource BadgeNeutralBg}" CornerRadius="4" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding SourceName}" Foreground="{DynamicResource BadgeNeutralFg}" FontSize="10.5" />
+                                                                        </Border>
+                                                                    </StackPanel>
+                                                                    <TextBlock Foreground="{DynamicResource TextMuted}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,4,0,0">
+                                                                        <Run Text="{DynamicResource LabelAuthorPrefix}" /><Run Text="{Binding Author}" />
+                                                                    </TextBlock>
+                                                                </StackPanel>
+                                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <Button Command="{Binding DataContext.ToggleMapFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding}"
+                                                                            Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Padding="10,6">
+                                                                        <Button.Content>
+                                                                            <TextBlock>
+                                                                                <TextBlock.Style>
+                                                                                    <Style TargetType="TextBlock">
+                                                                                        <Setter Property="Text" Value="☆" />
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                                                                <Setter Property="Text" Value="★" />
+                                                                                                <Setter Property="Foreground" Value="{StaticResource AccentGold}" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </TextBlock.Style>
+                                                                            </TextBlock>
+                                                                        </Button.Content>
+                                                                    </Button>
+                                                                    <Button Content="{DynamicResource BtnPlay}"
+                                                                            Command="{Binding DataContext.LaunchMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding}"
+                                                                            Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Padding="12,6" />
+                                                                    <Button Content="{DynamicResource BtnDelete}"
+                                                                            Command="{Binding DataContext.DeleteMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding}"
+                                                                            Style="{StaticResource FireButton}" Padding="10,6" />
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </Grid>
+                                    </DockPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- RIGHT DETAIL INSPECTOR PANE -->
+                            <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                                <Grid>
+                                    <!-- Empty Selection State -->
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="280">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasSelectedMapDetail}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <Viewbox Width="32" Height="32" HorizontalAlignment="Center" Margin="0,0,0,12">
+                                            <Canvas Width="24" Height="24">
+                                                <Path Data="M4,6.5 L9.5,4 L14.5,6.5 L20,4 V17.5 L14.5,20 L9.5,17.5 L4,20 Z M9.5,4 V17.5 M14.5,6.5 V20"
+                                                      Stroke="{DynamicResource TextMuted}" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                            </Canvas>
+                                        </Viewbox>
+                                        <TextBlock Text="{DynamicResource MapDetailEmptyHint}" Foreground="{DynamicResource TextMuted}"
+                                                   FontSize="13" TextAlignment="Center" TextWrapping="Wrap" />
                                     </StackPanel>
 
-                                    <Grid>
-                                        <TextBlock Text="{DynamicResource InstalledMapsEmpty}" Foreground="{DynamicResource TextMuted}" FontSize="12.5"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                   Visibility="{Binding HasNoInstalledMaps, Converter={StaticResource BoolToVis}}" />
-                                        <ListBox ItemsSource="{Binding InstalledMaps}" Background="Transparent" BorderThickness="0"
-                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,0,0,8">
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="Auto" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <StackPanel Margin="0,0,10,0">
-                                                                <WrapPanel>
-                                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" />
-                                                                    <Border Background="{DynamicResource BadgeNeutralBg}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0">
-                                                                        <TextBlock Text="{Binding SourceName}" Foreground="{DynamicResource BadgeNeutralFg}" FontSize="10.5" />
-                                                                    </Border>
-                                                                </WrapPanel>
-                                                                <TextBlock Foreground="{DynamicResource TextMuted}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,4,0,0">
-                                                                    <Run Text="{DynamicResource LabelAuthorPrefix}" /><Run Text="{Binding Author}" />
-                                                                </TextBlock>
-                                                            </StackPanel>
-                                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                                <Button Command="{Binding DataContext.ToggleMapFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                        CommandParameter="{Binding}"
-                                                                        Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" Padding="10,6">
-                                                                    <Button.Content>
-                                                                        <TextBlock>
-                                                                            <TextBlock.Style>
-                                                                                <Style TargetType="TextBlock">
-                                                                                    <Setter Property="Text" Value="☆" />
-                                                                                    <Style.Triggers>
-                                                                                        <DataTrigger Binding="{Binding IsFavorite}" Value="True">
-                                                                                            <Setter Property="Text" Value="★" />
-                                                                                            <Setter Property="Foreground" Value="{StaticResource AccentGold}" />
-                                                                                        </DataTrigger>
-                                                                                    </Style.Triggers>
-                                                                                </Style>
-                                                                            </TextBlock.Style>
-                                                                        </TextBlock>
-                                                                    </Button.Content>
-                                                                </Button>
-                                                                <Button Content="{DynamicResource BtnPlay}"
-                                                                        Command="{Binding DataContext.LaunchMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                        CommandParameter="{Binding}"
-                                                                        Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Padding="12,6" />
-                                                                <Button Content="{DynamicResource BtnDelete}"
-                                                                        Command="{Binding DataContext.DeleteMapCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                        CommandParameter="{Binding}"
-                                                                        Style="{StaticResource FireButton}" Padding="10,6" />
-                                                            </StackPanel>
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-                                    </Grid>
-                                </DockPanel>
+                                    <!-- Selected Map Details -->
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelectedMapDetail, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel Margin="0,0,4,0">
+                                            <!-- YouTube 16:9 Preview Card -->
+                                            <Button Command="{Binding OpenUrlCommand}" CommandParameter="{Binding DetailVideoUrl}"
+                                                    Visibility="{Binding HasDetailVideoThumbnail, Converter={StaticResource BoolToVis}}"
+                                                    Cursor="Hand" Margin="0,0,0,16" Padding="0" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border CornerRadius="10" Height="192" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1">
+                                                            <Border.Background>
+                                                                <ImageBrush ImageSource="{Binding DetailVideoThumbnailUrl}" Stretch="UniformToFill" />
+                                                            </Border.Background>
+                                                            <Grid>
+                                                                <Border x:Name="Scrim" Background="#48000000" CornerRadius="10" />
+                                                                <Border x:Name="PlayBadge" Width="52" Height="52" CornerRadius="26" Background="#CC111827"
+                                                                        BorderBrush="#66FFFFFF" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                    <Viewbox Width="20" Height="20" Margin="3,0,0,0">
+                                                                        <Canvas Width="24" Height="24">
+                                                                            <Path Data="M6,4 L20,12 L6,20 Z" Fill="White" />
+                                                                        </Canvas>
+                                                                    </Viewbox>
+                                                                </Border>
+                                                            </Grid>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Scrim" Property="Background" Value="#24000000" />
+                                                                <Setter TargetName="PlayBadge" Property="Background" Value="{StaticResource AccentFire}" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+
+                                            <!-- Title + Difficulty + Meta -->
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding DetailTitle}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                <Border Grid.Column="1" Background="{Binding DetailDifficulty, Converter={StaticResource DifficultyToBrush}}"
+                                                        Visibility="{Binding HasDetailDifficulty, Converter={StaticResource BoolToVis}}"
+                                                        CornerRadius="6" Padding="10,4" Margin="10,0,0,0" VerticalAlignment="Top">
+                                                    <TextBlock Text="{Binding DetailDifficulty}" Foreground="White" FontWeight="SemiBold" FontSize="12.5" />
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock Foreground="{DynamicResource TextSecondary}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12">
+                                                <Run Text="{DynamicResource LabelArtistPrefix}" /><Run Text="{Binding DetailArtist}" />
+                                                <Run Text="{DynamicResource LabelCreatorPrefix}" /><Run Text="{Binding DetailAuthor}" />
+                                            </TextBlock>
+
+                                            <!-- Primary & External Link Actions -->
+                                            <WrapPanel Margin="0,0,0,16">
+                                                <Button Content="{DynamicResource BtnInstall}" Command="{Binding InstallSelectedDetailMapCommand}"
+                                                        Visibility="{Binding DetailCanInstall, Converter={StaticResource BoolToVis}}"
+                                                        Style="{StaticResource PrimaryButton}" Padding="16,8" Margin="0,0,8,8" />
+                                                <Button Content="{DynamicResource BtnPlay}" Command="{Binding PlaySelectedDetailMapCommand}"
+                                                        Visibility="{Binding DetailCanPlay, Converter={StaticResource BoolToVis}}"
+                                                        Style="{StaticResource PrimaryButton}" Padding="16,8" Margin="0,0,8,8" />
+                                                <Button Content="{DynamicResource BtnWatchVideo}" Command="{Binding OpenUrlCommand}" CommandParameter="{Binding DetailVideoUrl}"
+                                                        Visibility="{Binding HasDetailVideo, Converter={StaticResource BoolToVis}}"
+                                                        Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,8,8" />
+                                                <Button Content="{DynamicResource BtnOpenTuf}" Command="{Binding OpenUrlCommand}" CommandParameter="{Binding DetailSourceUrl}"
+                                                        Visibility="{Binding HasDetailSourceUrl, Converter={StaticResource BoolToVis}}"
+                                                        Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,8,8" />
+                                                <Button Content="{DynamicResource BtnWorkshop}" Command="{Binding OpenUrlCommand}" CommandParameter="{Binding DetailWorkshopUrl}"
+                                                        Visibility="{Binding HasDetailWorkshopUrl, Converter={StaticResource BoolToVis}}"
+                                                        Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,8,8" />
+                                            </WrapPanel>
+
+                                            <!-- 4-Column Chart Stats Strip -->
+                                            <UniformGrid Columns="4" Margin="0,0,0,12">
+                                                <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,6,0">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{DynamicResource LabelBpm}" Foreground="{DynamicResource TextMuted}" FontSize="11" />
+                                                        <TextBlock Text="{Binding DetailBpmDisplay}" FontFamily="Consolas" FontSize="14.5" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="3,0">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{DynamicResource LabelTiles}" Foreground="{DynamicResource TextMuted}" FontSize="11" />
+                                                        <TextBlock Text="{Binding DetailTilesDisplay}" FontFamily="Consolas" FontSize="14.5" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="3,0">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{DynamicResource LabelLength}" Foreground="{DynamicResource TextMuted}" FontSize="11" />
+                                                        <TextBlock Text="{Binding DetailLengthDisplay}" FontFamily="Consolas" FontSize="14.5" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="6,0,0,0">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{DynamicResource LabelClears}" Foreground="{DynamicResource TextMuted}" FontSize="11" />
+                                                        <TextBlock Text="{Binding DetailClearsDisplay}" FontFamily="Consolas" FontSize="14.5" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </UniformGrid>
+
+                                            <!-- Tags -->
+                                            <ItemsControl ItemsSource="{Binding DetailTags}" Visibility="{Binding HasDetailTags, Converter={StaticResource BoolToVis}}" Margin="0,0,0,14">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{DynamicResource BadgeNeutralBg}" CornerRadius="5" Padding="8,3" Margin="0,0,6,6">
+                                                            <TextBlock Text="{Binding}" Foreground="{DynamicResource BadgeNeutralFg}" FontSize="11" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <!-- Leaderboard Section -->
+                                            <Border BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="0,14,0,0">
+                                                <StackPanel>
+                                                    <Grid Margin="0,0,0,10">
+                                                        <TextBlock Text="{DynamicResource LeaderboardTitle}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{DynamicResource LeaderboardLoading}" Foreground="{DynamicResource TextMuted}" FontSize="11.5"
+                                                                   HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                   Visibility="{Binding IsMapDetailLoading, Converter={StaticResource BoolToVis}}" />
+                                                    </Grid>
+
+                                                    <TextBlock Text="{DynamicResource LeaderboardLocalHint}" Foreground="{DynamicResource TextMuted}" FontSize="12.5"
+                                                               Visibility="{Binding IsDetailLocalOnly, Converter={StaticResource BoolToVis}}" Margin="0,4,0,8" />
+
+                                                    <TextBlock Text="{DynamicResource LeaderboardEmpty}" Foreground="{DynamicResource TextMuted}" FontSize="12.5"
+                                                               Visibility="{Binding ShowDetailLeaderboardEmpty, Converter={StaticResource BoolToVis}}" Margin="0,4,0,8" />
+
+                                                    <!-- Leaderboard Table Header -->
+                                                    <Grid Visibility="{Binding HasDetailLeaderboard, Converter={StaticResource BoolToVis}}" Margin="8,0,8,6">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="32" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="66" />
+                                                            <ColumnDefinition Width="46" />
+                                                            <ColumnDefinition Width="64" />
+                                                            <ColumnDefinition Width="32" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{DynamicResource ColRank}" Foreground="{DynamicResource TextMuted}" FontSize="11" />
+                                                        <TextBlock Grid.Column="1" Text="{DynamicResource ColPlayer}" Foreground="{DynamicResource TextMuted}" FontSize="11" />
+                                                        <TextBlock Grid.Column="2" Text="{DynamicResource ColAcc}" Foreground="{DynamicResource TextMuted}" FontSize="11" TextAlignment="Right" />
+                                                        <TextBlock Grid.Column="3" Text="{DynamicResource ColSpeed}" Foreground="{DynamicResource TextMuted}" FontSize="11" TextAlignment="Right" />
+                                                        <TextBlock Grid.Column="4" Text="{DynamicResource ColScore}" Foreground="{DynamicResource TextMuted}" FontSize="11" TextAlignment="Right" />
+                                                    </Grid>
+
+                                                    <!-- Leaderboard Rows -->
+                                                    <ItemsControl ItemsSource="{Binding DetailLeaderboard}" Visibility="{Binding HasDetailLeaderboard, Converter={StaticResource BoolToVis}}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="7" Padding="8,7" Margin="0,0,0,5">
+                                                                    <Grid>
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="32" />
+                                                                            <ColumnDefinition Width="*" />
+                                                                            <ColumnDefinition Width="66" />
+                                                                            <ColumnDefinition Width="46" />
+                                                                            <ColumnDefinition Width="64" />
+                                                                            <ColumnDefinition Width="32" />
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <TextBlock Text="{Binding Rank, StringFormat='#{0}'}" Foreground="{DynamicResource TextMuted}" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center" />
+                                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
+                                                                            <TextBlock Text="{Binding PlayerName}" FontWeight="Medium" FontSize="12.5" TextTrimming="CharacterEllipsis" MaxWidth="130" VerticalAlignment="Center" />
+                                                                            <TextBlock Text="{Binding Country}" Foreground="{DynamicResource TextMuted}" FontSize="10.5" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                                            <TextBlock Text="{Binding Flags}" Foreground="{StaticResource AccentBlue}" FontSize="10.5" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                                                        </StackPanel>
+                                                                        <TextBlock Grid.Column="2" Text="{Binding AccuracyDisplay}" FontFamily="Consolas" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" />
+                                                                        <TextBlock Grid.Column="3" Text="{Binding SpeedDisplay}" Foreground="{DynamicResource TextSecondary}" FontFamily="Consolas" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" />
+                                                                        <TextBlock Grid.Column="4" Text="{Binding ScoreDisplay}" Foreground="{DynamicResource TextSecondary}" FontFamily="Consolas" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" />
+                                                                        <Button Grid.Column="5" Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                CommandParameter="{Binding VideoUrl}"
+                                                                                Visibility="{Binding HasVideo, Converter={StaticResource BoolToVis}}"
+                                                                                Style="{StaticResource SecondaryButton}" Padding="6,4" Margin="4,0,0,0" ToolTip="{DynamicResource BtnWatchVideo}">
+                                                                            <Viewbox Width="10" Height="10">
+                                                                                <Canvas Width="24" Height="24">
+                                                                                    <Path Data="M6,4 L20,12 L6,20 Z" Fill="{DynamicResource TextSecondary}" />
+                                                                                </Canvas>
+                                                                            </Viewbox>
+                                                                        </Button>
+                                                                    </Grid>
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Grid>
                             </Border>
                         </Grid>
                     </Grid>
@@ -969,22 +1178,8 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <Grid Margin="0,0,8,0">
-                                                <TextBox x:Name="InstanceSearchBox" Text="{Binding InstanceSearchQuery, UpdateSourceTrigger=PropertyChanged}" />
-                                                <TextBlock Text="{DynamicResource InstanceSearchPlaceholder}" Foreground="{DynamicResource TextMuted}" FontSize="12.5"
-                                                           Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Text, ElementName=InstanceSearchBox}" Value="">
-                                                                    <Setter Property="Visibility" Value="Visible" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </Grid>
+                                            <TextBox x:Name="InstanceSearchBox" Text="{Binding InstanceSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                                     Tag="{DynamicResource InstanceSearchPlaceholder}" Margin="0,0,8,0" />
                                             <Button Grid.Column="1" Content="{DynamicResource BtnCreateInstance}" Command="{Binding CreateInstanceCommand}" Style="{StaticResource PrimaryButton}" Padding="12,8" />
                                         </Grid>
                                     </StackPanel>
@@ -1204,6 +1399,52 @@
                         </Border>
                     </StackPanel>
                 </Grid>
+            </Grid>
+
+            <!-- Full-Window In-App Confirmation Modal Overlay -->
+            <Grid Grid.ColumnSpan="2" Visibility="{Binding IsConfirmModalOpen, Converter={StaticResource BoolToVis}}">
+                <!-- Dimmed Backdrop (click outside to cancel) -->
+                <Button Command="{Binding ConfirmModalCancelCommand}" Focusable="False" Cursor="Arrow">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="#7A000000" />
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+
+                <!-- Modal Dialog Card -->
+                <Border Width="420" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderStrong}"
+                        BorderThickness="1" CornerRadius="14" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="36" Height="36" CornerRadius="18" Background="{DynamicResource ErrorBannerBg}"
+                                    BorderBrush="{DynamicResource ErrorBannerBorder}" BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
+                                <Viewbox Width="18" Height="18">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="M4,7 H20 M10,11 V17 M14,11 V17 M6,7 L7,19 A2,2 0 0,0 9,21 H15 A2,2 0 0,0 17,19 L18,7 M9,7 V4 A1,1 0 0,1 10,3 H14 A1,1 0 0,1 15,4 V7"
+                                              Stroke="{StaticResource AccentFire}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                    </Canvas>
+                                </Viewbox>
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="{Binding ConfirmModalTitle}" FontSize="16.5" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </Grid>
+
+                        <TextBlock Text="{Binding ConfirmModalMessage}" Foreground="{DynamicResource TextSecondary}"
+                                   FontSize="13" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,22" />
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="{DynamicResource BtnCancel}" Command="{Binding ConfirmModalCancelCommand}"
+                                    IsCancel="True" Style="{StaticResource SecondaryButton}" Padding="16,8" Margin="0,0,8,0" />
+                            <Button Content="{Binding ConfirmModalConfirmText}" Command="{Binding ConfirmModalAcceptCommand}"
+                                    Style="{StaticResource FireButton}" Padding="18,8" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
             </Grid>
         </Grid>
     </Border>

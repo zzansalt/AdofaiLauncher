@@ -100,6 +100,36 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _hasNextTufPage;
     private string _installedMapSearchQuery = string.Empty;
     private bool _favoritesOnly;
+    private bool _isTufTabSelected = true;
+    private bool _hasAutoLoadedTuf;
+    private TufMapItem? _selectedTufMap;
+    private InstalledMapRecord? _selectedInstalledMap;
+    private CancellationTokenSource? _detailCts;
+    private bool _hasSelectedMapDetail;
+    private bool _isMapDetailLoading;
+    private bool _isDetailLocalOnly;
+    private string _detailTitle = string.Empty;
+    private string _detailArtist = string.Empty;
+    private string _detailAuthor = string.Empty;
+    private string _detailDifficulty = string.Empty;
+    private string _detailVideoUrl = string.Empty;
+    private string? _detailVideoThumbnailUrl;
+    private string _detailSourceUrl = string.Empty;
+    private string _detailWorkshopUrl = string.Empty;
+    private string _detailBpmDisplay = "-";
+    private string _detailTilesDisplay = "-";
+    private string _detailLengthDisplay = "-";
+    private string _detailClearsDisplay = "-";
+    private int _detailDownloads;
+    private int _detailLikes;
+    private TufMapItem? _detailTufItem;
+    private InstalledMapRecord? _detailInstalledMap;
+
+    private bool _isConfirmModalOpen;
+    private string _confirmModalTitle = string.Empty;
+    private string _confirmModalMessage = string.Empty;
+    private string _confirmModalConfirmText = string.Empty;
+    private Action? _pendingConfirmAction;
 
     private InstanceConfig? _selectedInstance;
     private string _instanceSearchQuery = string.Empty;
@@ -192,6 +222,10 @@ public sealed partial class MainViewModel : ObservableObject
         ToggleMapFavoriteCommand = new RelayCommand(p => ToggleMapFavorite(p as InstalledMapRecord));
         LaunchMapCommand = new RelayCommand(p => LaunchMap(p as InstalledMapRecord));
         DeleteMapCommand = new RelayCommand(p => DeleteMap(p as InstalledMapRecord));
+        OpenUrlCommand = new RelayCommand(p => OpenExternalUrl(p as string));
+        InstallSelectedDetailMapCommand = new AsyncRelayCommand(InstallSelectedDetailMapAsync);
+        PlaySelectedDetailMapCommand = new RelayCommand(PlaySelectedDetailMap);
+        OpenSelectedMapFolderCommand = new RelayCommand(OpenSelectedMapFolder);
 
         CreateInstanceCommand = new RelayCommand(CreateTempInstance);
         CloneInstanceCommand = new RelayCommand(CloneSelectedInstance);
@@ -209,6 +243,8 @@ public sealed partial class MainViewModel : ObservableObject
         OpenLogsFolderCommand = new RelayCommand(OpenLogsFolder);
         RefreshLogsCommand = new RelayCommand(RefreshLogs);
         DismissErrorCommand = new RelayCommand(() => ErrorMessage = string.Empty);
+        ConfirmModalAcceptCommand = new RelayCommand(AcceptConfirmModal);
+        ConfirmModalCancelCommand = new RelayCommand(CancelConfirmModal);
 
         _gameProcessService.RunningStateChanged += running =>
             RunOnUi(() =>
@@ -237,6 +273,8 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<TufMapItem> TufSearchResults { get; } = [];
     public ObservableCollection<InstalledMapRecord> InstalledMaps { get; } = [];
     public ObservableCollection<InstalledMapRecord> RecentMaps { get; } = [];
+    public ObservableCollection<string> DetailTags { get; } = [];
+    public ObservableCollection<TufLeaderboardEntry> DetailLeaderboard { get; } = [];
     public ObservableCollection<InstanceConfig> Instances { get; } = [];
     public ObservableCollection<InstanceConfig> RecentInstances { get; } = [];
     public ObservableCollection<InstanceModItemVm> SelectedInstanceMods { get; } = [];
@@ -286,6 +324,11 @@ public sealed partial class MainViewModel : ObservableObject
                 RaisePropertyChanged(nameof(IsInstancesSelected));
                 RaisePropertyChanged(nameof(IsPlaySelected));
                 RaisePropertyChanged(nameof(IsSettingsSelected));
+                if (value == 2 && !_hasAutoLoadedTuf && TufSearchResults.Count == 0)
+                {
+                    _hasAutoLoadedTuf = true;
+                    _ = FetchTufMapsPageAsync(1);
+                }
             }
         }
     }
@@ -563,6 +606,141 @@ public sealed partial class MainViewModel : ObservableObject
     public RelayCommand ToggleMapFavoriteCommand { get; }
     public RelayCommand LaunchMapCommand { get; }
     public RelayCommand DeleteMapCommand { get; }
+    public RelayCommand OpenUrlCommand { get; }
+    public AsyncRelayCommand InstallSelectedDetailMapCommand { get; }
+    public RelayCommand PlaySelectedDetailMapCommand { get; }
+    public RelayCommand OpenSelectedMapFolderCommand { get; }
+
+    public bool IsTufTabSelected
+    {
+        get => _isTufTabSelected;
+        set
+        {
+            if (SetProperty(ref _isTufTabSelected, value))
+                RaisePropertyChanged(nameof(IsInstalledMapsTabSelected));
+        }
+    }
+
+    public bool IsInstalledMapsTabSelected
+    {
+        get => !_isTufTabSelected;
+        set => IsTufTabSelected = !value;
+    }
+
+    public string InstalledMapsTabLabel => Loc.Format("TabInstalledMapsFormat", _mapService.GetInstalledMaps().Count);
+
+    public TufMapItem? SelectedTufMap
+    {
+        get => _selectedTufMap;
+        set
+        {
+            if (SetProperty(ref _selectedTufMap, value) && value is not null)
+                _ = LoadTufMapDetailAsync(value);
+        }
+    }
+
+    public InstalledMapRecord? SelectedInstalledMap
+    {
+        get => _selectedInstalledMap;
+        set
+        {
+            if (SetProperty(ref _selectedInstalledMap, value) && value is not null)
+                _ = LoadInstalledMapDetailAsync(value);
+        }
+    }
+
+    public bool HasSelectedMapDetail { get => _hasSelectedMapDetail; set => SetProperty(ref _hasSelectedMapDetail, value); }
+    public bool IsMapDetailLoading
+    {
+        get => _isMapDetailLoading;
+        set
+        {
+            if (SetProperty(ref _isMapDetailLoading, value))
+                RaisePropertyChanged(nameof(ShowDetailLeaderboardEmpty));
+        }
+    }
+
+    public bool IsDetailLocalOnly
+    {
+        get => _isDetailLocalOnly;
+        set
+        {
+            if (SetProperty(ref _isDetailLocalOnly, value))
+                RaisePropertyChanged(nameof(ShowDetailLeaderboardEmpty));
+        }
+    }
+
+    public string DetailTitle { get => _detailTitle; set => SetProperty(ref _detailTitle, value); }
+    public string DetailArtist { get => _detailArtist; set => SetProperty(ref _detailArtist, value); }
+    public string DetailAuthor { get => _detailAuthor; set => SetProperty(ref _detailAuthor, value); }
+    public string DetailDifficulty
+    {
+        get => _detailDifficulty;
+        set
+        {
+            if (SetProperty(ref _detailDifficulty, value))
+                RaisePropertyChanged(nameof(HasDetailDifficulty));
+        }
+    }
+
+    public bool HasDetailDifficulty => !string.IsNullOrWhiteSpace(DetailDifficulty) && DetailDifficulty != "-";
+    public string DetailVideoUrl
+    {
+        get => _detailVideoUrl;
+        set
+        {
+            if (SetProperty(ref _detailVideoUrl, value))
+                RaisePropertyChanged(nameof(HasDetailVideo));
+        }
+    }
+
+    public bool HasDetailVideo => !string.IsNullOrWhiteSpace(DetailVideoUrl);
+    public string? DetailVideoThumbnailUrl
+    {
+        get => _detailVideoThumbnailUrl;
+        set
+        {
+            var normalized = string.IsNullOrWhiteSpace(value) ? null : value;
+            if (SetProperty(ref _detailVideoThumbnailUrl, normalized))
+                RaisePropertyChanged(nameof(HasDetailVideoThumbnail));
+        }
+    }
+
+    public bool HasDetailVideoThumbnail => !string.IsNullOrWhiteSpace(DetailVideoThumbnailUrl);
+    public string DetailSourceUrl
+    {
+        get => _detailSourceUrl;
+        set
+        {
+            if (SetProperty(ref _detailSourceUrl, value))
+                RaisePropertyChanged(nameof(HasDetailSourceUrl));
+        }
+    }
+
+    public bool HasDetailSourceUrl => !string.IsNullOrWhiteSpace(DetailSourceUrl) && DetailSourceUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+    public string DetailWorkshopUrl
+    {
+        get => _detailWorkshopUrl;
+        set
+        {
+            if (SetProperty(ref _detailWorkshopUrl, value))
+                RaisePropertyChanged(nameof(HasDetailWorkshopUrl));
+        }
+    }
+
+    public bool HasDetailWorkshopUrl => !string.IsNullOrWhiteSpace(DetailWorkshopUrl);
+    public string DetailBpmDisplay { get => _detailBpmDisplay; set => SetProperty(ref _detailBpmDisplay, value); }
+    public string DetailTilesDisplay { get => _detailTilesDisplay; set => SetProperty(ref _detailTilesDisplay, value); }
+    public string DetailLengthDisplay { get => _detailLengthDisplay; set => SetProperty(ref _detailLengthDisplay, value); }
+    public string DetailClearsDisplay { get => _detailClearsDisplay; set => SetProperty(ref _detailClearsDisplay, value); }
+    public int DetailDownloads { get => _detailDownloads; set => SetProperty(ref _detailDownloads, value); }
+    public int DetailLikes { get => _detailLikes; set => SetProperty(ref _detailLikes, value); }
+
+    public bool HasDetailTags => DetailTags.Count > 0;
+    public bool HasDetailLeaderboard => DetailLeaderboard.Count > 0;
+    public bool ShowDetailLeaderboardEmpty => HasSelectedMapDetail && !IsMapDetailLoading && !IsDetailLocalOnly && DetailLeaderboard.Count == 0;
+    public bool DetailCanInstall => _detailTufItem is not null && _detailInstalledMap is null;
+    public bool DetailCanPlay => _detailInstalledMap is not null;
 
     public RelayCommand CreateInstanceCommand { get; }
     public RelayCommand CloneInstanceCommand { get; }
@@ -580,6 +758,13 @@ public sealed partial class MainViewModel : ObservableObject
     public RelayCommand OpenLogsFolderCommand { get; }
     public RelayCommand RefreshLogsCommand { get; }
     public RelayCommand DismissErrorCommand { get; }
+    public RelayCommand ConfirmModalAcceptCommand { get; }
+    public RelayCommand ConfirmModalCancelCommand { get; }
+
+    public bool IsConfirmModalOpen { get => _isConfirmModalOpen; set => SetProperty(ref _isConfirmModalOpen, value); }
+    public string ConfirmModalTitle { get => _confirmModalTitle; set => SetProperty(ref _confirmModalTitle, value); }
+    public string ConfirmModalMessage { get => _confirmModalMessage; set => SetProperty(ref _confirmModalMessage, value); }
+    public string ConfirmModalConfirmText { get => _confirmModalConfirmText; set => SetProperty(ref _confirmModalConfirmText, value); }
 
     private void InitializeState()
     {
@@ -618,10 +803,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void RebuildSortOptions()
     {
-        var currentVal = _selectedTufSort?.Value ?? "RECENT_DESC";
+        var currentVal = _selectedTufSort?.Value ?? "LIKES_DESC";
         SortOptions.Clear();
-        SortOptions.Add(new SortOptionItem("RECENT_DESC", Loc.Get("SortNewest")));
         SortOptions.Add(new SortOptionItem("LIKES_DESC", Loc.Get("SortLikes")));
+        SortOptions.Add(new SortOptionItem("RECENT_DESC", Loc.Get("SortNewest")));
         SortOptions.Add(new SortOptionItem("CLEARS_DESC", Loc.Get("SortClears")));
         SortOptions.Add(new SortOptionItem("DIFF_DESC", Loc.Get("SortDiffDesc")));
         SortOptions.Add(new SortOptionItem("DIFF_ASC", Loc.Get("SortDiffAsc")));
@@ -642,6 +827,7 @@ public sealed partial class MainViewModel : ObservableObject
         RaisePropertyChanged(nameof(DataPathDisplay));
         RaisePropertyChanged(nameof(BridgeModButtonText));
         RaisePropertyChanged(nameof(TufPageLabel));
+        RaisePropertyChanged(nameof(InstalledMapsTabLabel));
         if (!CanApplyUpdate)
             UpdateStatusText = CurrentVersionDisplay;
     }
@@ -830,14 +1016,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void UninstallUmm()
     {
-        if (!ConfirmDelete(Loc.Get("ConfirmUninstallUmmTitle"), Loc.Get("ConfirmUninstallUmmBody")))
-            return;
-
-        ClearError();
-        var res = _modLoaderService.Uninstall(GamePath, IsGameRunning);
-        RefreshLoaderStatus();
-        if (!res.Success) SetError(res.Message, res.ErrorDetail);
-        else NotifyStatus(res.Message);
+        OpenConfirmModal(
+            Loc.Get("ConfirmUninstallUmmTitle"),
+            Loc.Get("ConfirmUninstallUmmBody"),
+            Loc.Get("BtnUninstall"),
+            () =>
+            {
+                ClearError();
+                var res = _modLoaderService.Uninstall(GamePath, IsGameRunning);
+                RefreshLoaderStatus();
+                if (!res.Success) SetError(res.Message, res.ErrorDetail);
+                else NotifyStatus(res.Message);
+            });
     }
 
     private async Task RefreshModsAndCatalogAsync()
@@ -1013,21 +1203,25 @@ public sealed partial class MainViewModel : ObservableObject
     private void DeleteInstalledMod(InstalledModView? mod)
     {
         if (mod is null) return;
-        if (!ConfirmDelete(Loc.Get("ConfirmDeleteModTitle"), Loc.Format("ConfirmDeleteModBody", mod.DisplayName)))
-            return;
+        OpenConfirmModal(
+            Loc.Get("ConfirmDeleteModTitle"),
+            Loc.Format("ConfirmDeleteModBody", mod.DisplayName),
+            Loc.Get("BtnDelete"),
+            () =>
+            {
+                ClearError();
+                var res = _modService.DeleteMod(GamePath, mod.Id, IsGameRunning);
+                if (!res.Success)
+                {
+                    SetError(res.Message, res.ErrorDetail);
+                    return;
+                }
 
-        ClearError();
-        var res = _modService.DeleteMod(GamePath, mod.Id, IsGameRunning);
-        if (!res.Success)
-        {
-            SetError(res.Message, res.ErrorDetail);
-            return;
-        }
-
-        _instanceService.RemoveModFromAllInstances(mod.Id);
-        RefreshInstalledModsList();
-        RefreshInstances();
-        NotifyStatus(res.Message);
+                _instanceService.RemoveModFromAllInstances(mod.Id);
+                RefreshInstalledModsList();
+                RefreshInstances();
+                NotifyStatus(res.Message);
+            });
     }
 
     private async Task FetchTufMapsPageAsync(int page)
@@ -1134,6 +1328,181 @@ public sealed partial class MainViewModel : ObservableObject
 
         RaisePropertyChanged(nameof(HasNoRecentMaps));
         RaisePropertyChanged(nameof(HasNoInstalledMaps));
+        RaisePropertyChanged(nameof(InstalledMapsTabLabel));
+        SyncDetailInstalledState();
+    }
+
+    private async Task LoadTufMapDetailAsync(TufMapItem item)
+    {
+        _detailCts?.Cancel();
+        _detailCts = new CancellationTokenSource();
+        var ct = _detailCts.Token;
+
+        _detailTufItem = item;
+        _detailInstalledMap = _mapService.GetInstalledMaps()
+            .FirstOrDefault(m => m.Id.Equals($"tuf-{item.Id}", StringComparison.OrdinalIgnoreCase));
+        IsDetailLocalOnly = false;
+        HasSelectedMapDetail = true;
+
+        DetailTitle = item.Title;
+        DetailArtist = string.IsNullOrWhiteSpace(item.Artist) ? "-" : item.Artist;
+        DetailAuthor = string.IsNullOrWhiteSpace(item.Author) ? "-" : item.Author;
+        DetailDifficulty = item.Difficulty;
+        DetailVideoUrl = item.VideoUrl;
+        DetailVideoThumbnailUrl = TufApiMapProvider.BuildYouTubeThumbnailUrl(item.VideoUrl);
+        DetailSourceUrl = item.SourceUrl;
+        DetailWorkshopUrl = string.Empty;
+        DetailBpmDisplay = item.Bpm > 0 ? $"{item.Bpm:0.#}" : "-";
+        DetailTilesDisplay = item.TileCount > 0 ? $"{item.TileCount:N0}" : "-";
+        DetailLengthDisplay = FormatLengthMs(item.LengthMs);
+        DetailClearsDisplay = item.Clears > 0 ? $"{item.Clears:N0}" : "-";
+        DetailDownloads = item.DownloadCount;
+        DetailLikes = item.Likes;
+        DetailTags.Clear();
+        DetailLeaderboard.Clear();
+        RaiseDetailStateProperties();
+
+        await FetchAndApplyTufDetailAsync(item.Id, ct);
+    }
+
+    private async Task LoadInstalledMapDetailAsync(InstalledMapRecord map)
+    {
+        _detailCts?.Cancel();
+        _detailCts = new CancellationTokenSource();
+        var ct = _detailCts.Token;
+
+        _detailInstalledMap = map;
+        _detailTufItem = null;
+        HasSelectedMapDetail = true;
+
+        DetailTitle = map.Title;
+        DetailArtist = string.IsNullOrWhiteSpace(map.Artist) ? "-" : map.Artist;
+        DetailAuthor = string.IsNullOrWhiteSpace(map.Author) ? "-" : map.Author;
+        DetailDifficulty = map.Difficulty;
+        DetailVideoUrl = string.Empty;
+        DetailVideoThumbnailUrl = string.Empty;
+        DetailSourceUrl = map.SourceUrl;
+        DetailWorkshopUrl = string.Empty;
+        DetailBpmDisplay = "-";
+        DetailTilesDisplay = "-";
+        DetailLengthDisplay = "-";
+        DetailClearsDisplay = "-";
+        DetailDownloads = 0;
+        DetailLikes = 0;
+        DetailTags.Clear();
+        DetailLeaderboard.Clear();
+
+        var isTufMap = map.Id.StartsWith("tuf-", StringComparison.OrdinalIgnoreCase) && map.Id.Length > 4;
+        IsDetailLocalOnly = !isTufMap;
+        RaiseDetailStateProperties();
+
+        if (isTufMap)
+            await FetchAndApplyTufDetailAsync(map.Id[4..], ct);
+    }
+
+    private async Task FetchAndApplyTufDetailAsync(string tufLevelId, CancellationToken ct)
+    {
+        IsMapDetailLoading = true;
+        try
+        {
+            var res = await _tufMapProvider.GetMapDetailAsync(tufLevelId, TufApiBaseUrl, ct);
+            if (ct.IsCancellationRequested || !res.Success || res.Data is null)
+                return;
+
+            var d = res.Data;
+            if (!string.IsNullOrWhiteSpace(d.Author) && d.Author != "-") DetailAuthor = d.Author;
+            if (!string.IsNullOrWhiteSpace(d.Artist) && d.Artist != "-") DetailArtist = d.Artist;
+            if (!string.IsNullOrWhiteSpace(d.Difficulty) && d.Difficulty != "-") DetailDifficulty = d.Difficulty;
+            if (!string.IsNullOrWhiteSpace(d.VideoUrl))
+            {
+                DetailVideoUrl = d.VideoUrl;
+                DetailVideoThumbnailUrl = d.VideoThumbnailUrl;
+            }
+            if (!string.IsNullOrWhiteSpace(d.SourceUrl)) DetailSourceUrl = d.SourceUrl;
+            DetailWorkshopUrl = d.WorkshopUrl;
+            DetailBpmDisplay = d.Bpm > 0 ? $"{d.Bpm:0.#}" : "-";
+            DetailTilesDisplay = d.TileCount > 0 ? $"{d.TileCount:N0}" : "-";
+            DetailLengthDisplay = FormatLengthMs(d.LengthMs);
+            DetailClearsDisplay = d.Clears > 0 ? $"{d.Clears:N0}" : "0";
+            if (d.DownloadCount > 0) DetailDownloads = d.DownloadCount;
+            if (d.Likes > 0) DetailLikes = d.Likes;
+
+            DetailTags.Clear();
+            foreach (var tag in d.Tags)
+                DetailTags.Add(tag);
+
+            DetailLeaderboard.Clear();
+            foreach (var entry in d.Leaderboard)
+                DetailLeaderboard.Add(entry);
+
+            RaiseDetailStateProperties();
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (!ct.IsCancellationRequested)
+                IsMapDetailLoading = false;
+        }
+    }
+
+    private void SyncDetailInstalledState()
+    {
+        if (_detailTufItem is not null)
+        {
+            _detailInstalledMap = _mapService.GetInstalledMaps()
+                .FirstOrDefault(m => m.Id.Equals($"tuf-{_detailTufItem.Id}", StringComparison.OrdinalIgnoreCase));
+        }
+        else if (_detailInstalledMap is not null)
+        {
+            _detailInstalledMap = _mapService.GetInstalledMaps()
+                .FirstOrDefault(m => m.Id.Equals(_detailInstalledMap.Id, StringComparison.OrdinalIgnoreCase));
+        }
+        RaiseDetailStateProperties();
+    }
+
+    private void RaiseDetailStateProperties()
+    {
+        RaisePropertyChanged(nameof(HasDetailTags));
+        RaisePropertyChanged(nameof(HasDetailLeaderboard));
+        RaisePropertyChanged(nameof(ShowDetailLeaderboardEmpty));
+        RaisePropertyChanged(nameof(DetailCanInstall));
+        RaisePropertyChanged(nameof(DetailCanPlay));
+    }
+
+    private async Task InstallSelectedDetailMapAsync()
+    {
+        if (_detailTufItem is not null)
+            await InstallTufMapAsync(_detailTufItem);
+    }
+
+    private void PlaySelectedDetailMap()
+    {
+        if (_detailInstalledMap is not null)
+            LaunchMap(_detailInstalledMap);
+    }
+
+    private void OpenSelectedMapFolder()
+    {
+        if (_detailInstalledMap is null) return;
+        var dir = _paths.GetMapStorePath(_detailInstalledMap.FolderName);
+        if (Directory.Exists(dir))
+            Process.Start(new ProcessStartInfo { FileName = dir, UseShellExecute = true });
+    }
+
+    private static void OpenExternalUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
+            return;
+        if (uri.Scheme is not ("http" or "https"))
+            return;
+        Process.Start(new ProcessStartInfo { FileName = uri.AbsoluteUri, UseShellExecute = true });
+    }
+
+    private static string FormatLengthMs(double lengthMs)
+    {
+        if (lengthMs <= 0) return "-";
+        var ts = TimeSpan.FromMilliseconds(lengthMs);
+        return ts.TotalHours >= 1 ? $"{(int)ts.TotalHours}:{ts.Minutes:D2}:{ts.Seconds:D2}" : $"{ts.Minutes}:{ts.Seconds:D2}";
     }
 
     private void ToggleMapFavorite(InstalledMapRecord? map)
@@ -1207,17 +1576,23 @@ public sealed partial class MainViewModel : ObservableObject
     private void DeleteMap(InstalledMapRecord? map)
     {
         if (map is null) return;
-        if (!ConfirmDelete(Loc.Get("ConfirmDeleteMapTitle"), Loc.Format("ConfirmDeleteMapBody", map.Title)))
-            return;
-
-        ClearError();
-        var res = _mapService.DeleteMap(map.Id);
-        if (!res.Success) SetError(res.Message, res.ErrorDetail);
-        else
-        {
-            RefreshInstalledMaps();
-            NotifyStatus(res.Message);
-        }
+        OpenConfirmModal(
+            Loc.Get("ConfirmDeleteMapTitle"),
+            Loc.Format("ConfirmDeleteMapBody", map.Title),
+            Loc.Get("BtnDelete"),
+            () =>
+            {
+                ClearError();
+                var res = _mapService.DeleteMap(map.Id);
+                if (!res.Success) SetError(res.Message, res.ErrorDetail);
+                else
+                {
+                    if (_detailInstalledMap is not null && _detailInstalledMap.Id.Equals(map.Id, StringComparison.OrdinalIgnoreCase))
+                        HasSelectedMapDetail = false;
+                    RefreshInstalledMaps();
+                    NotifyStatus(res.Message);
+                }
+            });
     }
 
     private void RefreshInstances()
@@ -1345,27 +1720,32 @@ public sealed partial class MainViewModel : ObservableObject
         if (SelectedInstance is null)
             return;
 
-        if (!ConfirmDelete(Loc.Get("ConfirmDeleteInstanceTitle"), Loc.Format("ConfirmDeleteInstanceBody", SelectedInstance.Name)))
-            return;
+        var target = SelectedInstance;
+        OpenConfirmModal(
+            Loc.Get("ConfirmDeleteInstanceTitle"),
+            Loc.Format("ConfirmDeleteInstanceBody", target.Name),
+            Loc.Get("BtnDelete"),
+            () =>
+            {
+                ClearError();
+                var deletedId = target.Id;
+                var res = _instanceService.DeleteInstance(deletedId, _settings.ActiveInstanceId, IsGameRunning);
+                if (!res.Success)
+                {
+                    SetError(res.Message, res.ErrorDetail);
+                    return;
+                }
 
-        ClearError();
-        var deletedId = SelectedInstance.Id;
-        var res = _instanceService.DeleteInstance(deletedId, _settings.ActiveInstanceId, IsGameRunning);
-        if (!res.Success)
-        {
-            SetError(res.Message, res.ErrorDetail);
-            return;
-        }
+                if (string.Equals(_settings.ActiveInstanceId, deletedId, StringComparison.OrdinalIgnoreCase))
+                {
+                    var remaining = _instanceService.GetAllInstances();
+                    _settings.ActiveInstanceId = remaining.FirstOrDefault()?.Id;
+                    _settingsService.Save(_settings);
+                }
 
-        if (string.Equals(_settings.ActiveInstanceId, deletedId, StringComparison.OrdinalIgnoreCase))
-        {
-            var remaining = _instanceService.GetAllInstances();
-            _settings.ActiveInstanceId = remaining.FirstOrDefault()?.Id;
-            _settingsService.Save(_settings);
-        }
-
-        RefreshInstances();
-        NotifyStatus(res.Message);
+                RefreshInstances();
+                NotifyStatus(res.Message);
+            });
     }
 
     private void SaveSelectedInstanceConfig()
@@ -1604,8 +1984,28 @@ public sealed partial class MainViewModel : ObservableObject
         _ => $"U{level - 40}"
     };
 
-    private static bool ConfirmDelete(string title, string message) =>
-        MessageBox.Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+    private void OpenConfirmModal(string title, string message, string confirmButtonText, Action onConfirm)
+    {
+        ConfirmModalTitle = title;
+        ConfirmModalMessage = message;
+        ConfirmModalConfirmText = confirmButtonText;
+        _pendingConfirmAction = onConfirm;
+        IsConfirmModalOpen = true;
+    }
+
+    private void AcceptConfirmModal()
+    {
+        var action = _pendingConfirmAction;
+        _pendingConfirmAction = null;
+        IsConfirmModalOpen = false;
+        action?.Invoke();
+    }
+
+    private void CancelConfirmModal()
+    {
+        _pendingConfirmAction = null;
+        IsConfirmModalOpen = false;
+    }
 
     [GeneratedRegex(@"^\[[\d-]+\s+(?<time>\d{2}:\d{2}):\d{2}\.\d+\]\s+\[\w+\]\s+\[(?<cat>[^\]]+)\]\s+(?<msg>.+)$")]
     private static partial Regex LogLineRegex();

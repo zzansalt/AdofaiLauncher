@@ -96,6 +96,26 @@
     <sys:String x:Key="SortDiffAsc">Easiest First</sys:String>
     <sys:String x:Key="PageFormat">Page {0} / {1} ({2:N0} total)</sys:String>
     <sys:String x:Key="PageSimpleFormat">Page {0}</sys:String>
+    <sys:String x:Key="TabTufSearch">TUF Search</sys:String>
+    <sys:String x:Key="TabInstalledMapsFormat">Installed ({0})</sys:String>
+    <sys:String x:Key="MapDetailEmptyHint">Select a map from the list to inspect its preview video, chart info, and leaderboard</sys:String>
+    <sys:String x:Key="BtnWatchVideo">Watch Video</sys:String>
+    <sys:String x:Key="BtnOpenTuf">Open on TUF</sys:String>
+    <sys:String x:Key="BtnWorkshop">Workshop</sys:String>
+    <sys:String x:Key="LabelBpm">BPM</sys:String>
+    <sys:String x:Key="LabelTiles">Tiles</sys:String>
+    <sys:String x:Key="LabelLength">Length</sys:String>
+    <sys:String x:Key="LabelClears">Clears</sys:String>
+    <sys:String x:Key="LeaderboardTitle">Top Clears Leaderboard</sys:String>
+    <sys:String x:Key="LeaderboardLoading">Loading video and leaderboard...</sys:String>
+    <sys:String x:Key="LeaderboardEmpty">No clear records found on TUF yet</sys:String>
+    <sys:String x:Key="LeaderboardLocalHint">External ZIP map — no TUF leaderboard linked</sys:String>
+    <sys:String x:Key="ColRank">#</sys:String>
+    <sys:String x:Key="ColPlayer">Player</sys:String>
+    <sys:String x:Key="ColAcc">Accuracy</sys:String>
+    <sys:String x:Key="ColSpeed">Speed</sys:String>
+    <sys:String x:Key="ColScore">Score</sys:String>
+    <sys:String x:Key="LabelInstalledBadge">Installed</sys:String>
 
     <!-- Instances -->
     <sys:String x:Key="InstancesTitle">Instances</sys:String>

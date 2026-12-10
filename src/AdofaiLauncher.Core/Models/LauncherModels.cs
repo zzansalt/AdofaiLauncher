@@ -140,7 +140,7 @@ public sealed class TufSearchFilter
     public string Difficulty { get; set; } = string.Empty;
     public string MinDifficulty { get; set; } = string.Empty;
     public string MaxDifficulty { get; set; } = string.Empty;
-    public string SortBy { get; set; } = "RECENT_DESC";
+    public string SortBy { get; set; } = "LIKES_DESC";
     public int Limit { get; set; } = 20;
     public int Offset { get; set; } = 0;
 }
@@ -162,8 +162,52 @@ public sealed class TufMapItem
     public string SourceName { get; set; } = "TUF";
     public string SourceUrl { get; set; } = string.Empty;
     public string DownloadUrl { get; set; } = string.Empty;
+    public string VideoUrl { get; set; } = string.Empty;
     public int DownloadCount { get; set; }
     public int Likes { get; set; }
+    public int Clears { get; set; }
+    public double Bpm { get; set; }
+    public int TileCount { get; set; }
+    public double LengthMs { get; set; }
+}
+
+public sealed class TufLeaderboardEntry
+{
+    public int Rank { get; init; }
+    public string PlayerName { get; init; } = string.Empty;
+    public string Country { get; init; } = string.Empty;
+    public double Accuracy { get; init; }
+    public double Score { get; init; }
+    public double Speed { get; init; } = 1.0;
+    public string VideoUrl { get; init; } = string.Empty;
+    public string Flags { get; init; } = string.Empty;
+
+    public string AccuracyDisplay => Accuracy > 0 ? $"{Accuracy * 100.0:0.00}%" : "-";
+    public string SpeedDisplay => Speed > 0 ? $"{Speed:0.##}x" : "1x";
+    public string ScoreDisplay => Score > 0 ? $"{Score:N1}" : "-";
+    public bool HasVideo => !string.IsNullOrWhiteSpace(VideoUrl);
+}
+
+public sealed class TufMapDetail
+{
+    public string Id { get; init; } = string.Empty;
+    public string Title { get; init; } = string.Empty;
+    public string Artist { get; init; } = string.Empty;
+    public string Author { get; init; } = string.Empty;
+    public string Difficulty { get; init; } = string.Empty;
+    public string SourceUrl { get; init; } = string.Empty;
+    public string WorkshopUrl { get; init; } = string.Empty;
+    public string DownloadUrl { get; init; } = string.Empty;
+    public string VideoUrl { get; init; } = string.Empty;
+    public string VideoThumbnailUrl { get; init; } = string.Empty;
+    public double Bpm { get; init; }
+    public int TileCount { get; init; }
+    public double LengthMs { get; init; }
+    public int Clears { get; init; }
+    public int Likes { get; init; }
+    public int DownloadCount { get; init; }
+    public IReadOnlyList<string> Tags { get; init; } = [];
+    public IReadOnlyList<TufLeaderboardEntry> Leaderboard { get; init; } = [];
 }
 
 public sealed class InstalledMapRecord

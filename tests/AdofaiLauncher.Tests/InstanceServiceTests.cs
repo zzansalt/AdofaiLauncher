@@ -139,24 +139,22 @@ public sealed class InstanceServiceTests
         Assert.Equal("public (build 16000001)", parsedBranches[0].ToString());
         Assert.Contains(parsedBranches, b => b.Name == "internal-qa" && b.PasswordRequired);
 
-        // Verify AWC 2027 tournament preset is included in defaults and preserved when merging fetched branches.
-        Assert.Contains(GameVersionService.GetDefaultPublicBranches(),
-            b => b.Name == "awc2027" && b.PresetBetaPassword == "towardthetower" && b.PasswordRequired);
-        var mergedBranches = GameVersionService.MergePresetBranches(parsedBranches);
-        Assert.Contains(mergedBranches,
-            b => b.Name == "awc2027" && b.PresetBetaPassword == "towardthetower");
+        // Verify built-in defaults have no hardcoded tournament preset, while custom presets JSON loads and merges cleanly.
+        Assert.DoesNotContain(GameVersionService.GetDefaultPublicBranches(),
+            b => b.Name.Equals("awc2027", StringComparison.OrdinalIgnoreCase));
 
-        // Verify custom presets JSON file loads dynamically and custom versions root directory resolves properly.
         var customPresetsPath = Path.Combine(ws.Root, "steam-branch-presets.json");
         File.WriteAllText(customPresetsPath, """
         [
-          { "name": "awc2027", "descriptionEn": "AWC 2027 Tournament", "descriptionKo": "AWC 2027 대회용", "betaPassword": "towardthetower" },
-          { "name": "awc2028", "descriptionEn": "AWC 2028 Tournament", "descriptionKo": "AWC 2028 대회용", "betaPassword": "futurecode" }
+          { "name": "custom-event", "descriptionEn": "Custom Event", "descriptionKo": "커스텀 이벤트", "betaPassword": "eventcode" }
         ]
         """);
         var loadedPresets = GameVersionService.LoadPresetBranches(customPresetsPath);
-        Assert.Equal(2, loadedPresets.Count);
-        Assert.Contains(loadedPresets, p => p.Name == "awc2028" && p.PresetBetaPassword == "futurecode");
+        var preset = Assert.Single(loadedPresets);
+        Assert.Equal("custom-event", preset.Name);
+        Assert.Equal("eventcode", preset.PresetBetaPassword);
+        var mergedBranches = GameVersionService.MergePresetBranches(parsedBranches, loadedPresets);
+        Assert.Contains(mergedBranches, b => b.Name == "custom-event" && b.PresetBetaPassword == "eventcode");
 
         Assert.Equal(ws.Paths.VersionsDirectory, versionService.ResolveVersionsRootDirectory(null));
         var customRoot = Path.Combine(ws.Root, "CustomVersions");

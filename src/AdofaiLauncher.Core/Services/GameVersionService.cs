@@ -73,14 +73,11 @@ public sealed partial class GameVersionService
             }
             catch
             {
-                // Fall back to built-in tournament presets if the JSON file is unreadable.
+                // Return empty preset list if the JSON file is unreadable.
             }
         }
 
-        return
-        [
-            new("awc2027", string.Empty, CoreStrings.T("AWC 2027 Tournament", "AWC 2027 대회용"), true, "towardthetower")
-        ];
+        return [];
     }
 
     public static IReadOnlyList<SteamBranchInfo> GetDefaultPublicBranches() =>

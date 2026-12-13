@@ -29,7 +29,7 @@
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
-    <Border x:Name="RootBorder" BorderBrush="#262E40" BorderThickness="1">
+    <Border x:Name="RootBorder" BorderBrush="{DynamicResource BorderStrong}" BorderThickness="1">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="224" />
@@ -215,11 +215,12 @@
                                 <UniformGrid Columns="4" Margin="0,0,-12,24">
                                     <Button Command="{Binding NavigateCommand}" CommandParameter="1" Style="{StaticResource QuickCardButton}" Margin="0,0,12,0">
                                         <StackPanel>
-                                            <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource AccentPurple}" HorizontalAlignment="Left" Margin="0,0,0,12">
-                                                <Viewbox Width="18" Height="18">
+                                            <Border Width="36" Height="36" CornerRadius="9" Background="{DynamicResource CardSubtleBg}"
+                                                    BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" HorizontalAlignment="Left" Margin="0,0,0,12">
+                                                <Viewbox Width="17" Height="17">
                                                     <Canvas Width="24" Height="24">
                                                         <Path Data="M19.4,13.5 H18 V10 A2,2 0 0,0 16,8 H12.5 V6.6 A2.1,2.1 0 1,0 8.5,6.6 V8 H5 A2,2 0 0,0 3,10 V13.2 H4.4 A2.1,2.1 0 1,1 4.4,17.2 H3 V20 A2,2 0 0,0 5,22 H8.2 V20.6 A2.1,2.1 0 1,1 12.2,20.6 V22 H16 A2,2 0 0,0 18,20 V17.5 H19.4 A2,2 0 1,0 19.4,13.5 Z"
-                                                              Stroke="White" StrokeThickness="1.9" StrokeLineJoin="Round" />
+                                                              Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                                                     </Canvas>
                                                 </Viewbox>
                                             </Border>
@@ -237,11 +238,12 @@
 
                                     <Button Command="{Binding NavigateCommand}" CommandParameter="2" Style="{StaticResource QuickCardButton}" Margin="0,0,12,0">
                                         <StackPanel>
-                                            <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource AccentGreen}" HorizontalAlignment="Left" Margin="0,0,0,12">
-                                                <Viewbox Width="18" Height="18">
+                                            <Border Width="36" Height="36" CornerRadius="9" Background="{DynamicResource CardSubtleBg}"
+                                                    BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" HorizontalAlignment="Left" Margin="0,0,0,12">
+                                                <Viewbox Width="17" Height="17">
                                                     <Canvas Width="24" Height="24">
                                                         <Path Data="M3,6 L9,3 L15,6 L21,3 V18 L15,21 L9,18 L3,21 Z M9,3 V18 M15,6 V21"
-                                                              Stroke="White" StrokeThickness="1.9" StrokeLineJoin="Round" />
+                                                              Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                                                     </Canvas>
                                                 </Viewbox>
                                             </Border>
@@ -259,11 +261,12 @@
 
                                     <Button Command="{Binding NavigateCommand}" CommandParameter="3" Style="{StaticResource QuickCardButton}" Margin="0,0,12,0">
                                         <StackPanel>
-                                            <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource AccentBlue}" HorizontalAlignment="Left" Margin="0,0,0,12">
-                                                <Viewbox Width="18" Height="18">
+                                            <Border Width="36" Height="36" CornerRadius="9" Background="{DynamicResource CardSubtleBg}"
+                                                    BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" HorizontalAlignment="Left" Margin="0,0,0,12">
+                                                <Viewbox Width="17" Height="17">
                                                     <Canvas Width="24" Height="24">
                                                         <Path Data="M12,3 L21,7.5 L12,12 L3,7.5 Z M3,12 L12,16.5 L21,12 M3,16.5 L12,21 L21,16.5"
-                                                              Stroke="White" StrokeThickness="1.9" StrokeLineJoin="Round" />
+                                                              Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                                                     </Canvas>
                                                 </Viewbox>
                                             </Border>
@@ -281,10 +284,12 @@
 
                                     <Button Command="{Binding NavigateCommand}" CommandParameter="4" Style="{StaticResource QuickCardButton}" Margin="0,0,12,0">
                                         <StackPanel>
-                                            <Border Width="40" Height="40" CornerRadius="10" Background="#4F46E5" HorizontalAlignment="Left" Margin="0,0,0,12">
-                                                <Viewbox Width="16" Height="16">
+                                            <Border Width="36" Height="36" CornerRadius="9" Background="{DynamicResource CardSubtleBg}"
+                                                    BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" HorizontalAlignment="Left" Margin="0,0,0,12">
+                                                <Viewbox Width="17" Height="17">
                                                     <Canvas Width="24" Height="24">
-                                                        <Path Data="M6,4 L20,12 L6,20 Z" Fill="White" />
+                                                        <Path Data="M6,4 L20,12 L6,20 Z"
+                                                              Stroke="{DynamicResource TextPrimary}" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                                                     </Canvas>
                                                 </Viewbox>
                                             </Border>
@@ -428,7 +433,7 @@
                                             <Ellipse Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center">
                                                 <Ellipse.Style>
                                                     <Style TargetType="Ellipse">
-                                                        <Setter Property="Fill" Value="#94A3B8" />
+                                                        <Setter Property="Fill" Value="{DynamicResource TextMuted}" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsGameRunning}" Value="True">
                                                                 <Setter Property="Fill" Value="{StaticResource AccentGreen}" />
@@ -571,7 +576,7 @@
                                                     <Setter Property="Background" Value="{DynamicResource BadgeNeutralBg}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsUmmInstalled}" Value="True">
-                                                            <Setter Property="Background" Value="#DCFCE7" />
+                                                            <Setter Property="Background" Value="{DynamicResource BadgeSuccessBg}" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -584,7 +589,7 @@
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsUmmInstalled}" Value="True">
                                                                 <Setter Property="Text" Value="{DynamicResource UmmInstalledBadge}" />
-                                                                <Setter Property="Foreground" Value="#166534" />
+                                                                <Setter Property="Foreground" Value="{DynamicResource BadgeSuccessFg}" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -1687,7 +1692,8 @@
 
                     <!-- Floating Auto-Dismiss Status Toast & Progress Overlay -->
                     <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,24,20">
-                        <Border Background="{DynamicResource ToastBg}" CornerRadius="10" Padding="14,10" MinWidth="280" MaxWidth="420" Margin="0,0,0,8"
+                        <Border Background="{DynamicResource ToastBg}" BorderBrush="{DynamicResource BorderStrong}" BorderThickness="1"
+                                CornerRadius="10" Padding="14,10" MinWidth="280" MaxWidth="420" Margin="0,0,0,8"
                                 Cursor="Hand" MouseLeftButtonUp="ProgressOverlay_Click" ToolTip="{DynamicResource TipClickToDismiss}"
                                 Visibility="{Binding IsProgressVisible, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
@@ -1704,7 +1710,8 @@
                             </StackPanel>
                         </Border>
 
-                        <Border x:Name="StatusToast" Background="{DynamicResource ToastBg}" CornerRadius="10" Padding="16,10" MaxWidth="420"
+                        <Border x:Name="StatusToast" Background="{DynamicResource ToastBg}" BorderBrush="{DynamicResource BorderStrong}" BorderThickness="1"
+                                CornerRadius="10" Padding="16,10" MaxWidth="420"
                                 Cursor="Hand" MouseLeftButtonUp="StatusToast_Click" ToolTip="{DynamicResource TipClickToDismiss}"
                                 Opacity="0" Visibility="Collapsed">
                             <Border.RenderTransform>
@@ -1718,17 +1725,9 @@
 
             <!-- Full-Window In-App Game Version Manager Modal Overlay -->
             <Grid Grid.ColumnSpan="2" Visibility="{Binding IsVersionManagerModalOpen, Converter={StaticResource BoolToVis}}">
-                <Button Command="{Binding CloseVersionManagerModalCommand}" Focusable="False" Cursor="Arrow">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <Border Background="#7A000000" />
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
+                <Button Command="{Binding CloseVersionManagerModalCommand}" Style="{StaticResource ModalBackdropButton}" />
 
-                <Border Width="620" MinHeight="360" MaxHeight="600" Margin="24,28"
-                        Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderStrong}"
-                        BorderThickness="1" CornerRadius="14" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border Style="{StaticResource ModalCardBorder}" Width="620" MinHeight="360" MaxHeight="600" Margin="24,28">
                     <DockPanel>
                         <!-- Header -->
                         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
@@ -1852,8 +1851,6 @@
                                                              KeyDown="SteamCmdPlainInput_KeyDown" Margin="0,0,8,0" />
                                                     <PasswordBox x:Name="SteamCmdPasswordInput"
                                                                  Visibility="{Binding IsSteamCmdPasswordMode, Converter={StaticResource BoolToVis}}"
-                                                                 Background="{DynamicResource InputBg}" Foreground="{DynamicResource TextPrimary}"
-                                                                 BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" Padding="10,7"
                                                                  KeyDown="SteamCmdPasswordInput_KeyDown" Margin="0,0,8,0" />
                                                     <CheckBox Grid.Column="1" Content="{DynamicResource CheckMaskInput}" IsChecked="{Binding IsSteamCmdPasswordMode}"
                                                               Foreground="{DynamicResource ConsoleFg}" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -1941,17 +1938,10 @@
             <!-- Full-Window In-App Confirmation Modal Overlay -->
             <Grid Grid.ColumnSpan="2" Visibility="{Binding IsConfirmModalOpen, Converter={StaticResource BoolToVis}}">
                 <!-- Dimmed Backdrop (click outside to cancel) -->
-                <Button Command="{Binding ConfirmModalCancelCommand}" Focusable="False" Cursor="Arrow">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <Border Background="#7A000000" />
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
+                <Button Command="{Binding ConfirmModalCancelCommand}" Style="{StaticResource ModalBackdropButton}" />
 
                 <!-- Modal Dialog Card -->
-                <Border Width="420" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderStrong}"
-                        BorderThickness="1" CornerRadius="14" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border Style="{StaticResource ModalCardBorder}" Width="420">
                     <StackPanel>
                         <Grid Margin="0,0,0,12">
                             <Grid.ColumnDefinitions>
@@ -1987,18 +1977,10 @@
             <!-- Full-Window In-App Release Notes & Update Modal Overlay -->
             <Grid Grid.ColumnSpan="2" Visibility="{Binding IsReleaseModalOpen, Converter={StaticResource BoolToVis}}">
                 <!-- Dimmed Backdrop (click outside to close) -->
-                <Button Command="{Binding CloseReleaseModalCommand}" Focusable="False" Cursor="Arrow">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <Border Background="#7A000000" />
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
+                <Button Command="{Binding CloseReleaseModalCommand}" Style="{StaticResource ModalBackdropButton}" />
 
                 <!-- Release Notes Card -->
-                <Border Width="520" MinHeight="260" MaxHeight="520" Margin="24,36"
-                        Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderStrong}"
-                        BorderThickness="1" CornerRadius="14" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border Style="{StaticResource ModalCardBorder}" Width="520" MinHeight="260" MaxHeight="520" Margin="24,36">
                     <DockPanel>
                         <!-- Header -->
                         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
@@ -2007,7 +1989,7 @@
                                     <Border CornerRadius="6" Padding="8,3" Margin="0,0,8,0">
                                         <Border.Style>
                                             <Style TargetType="Border">
-                                                <Setter Property="Background" Value="#DCFCE7" />
+                                                <Setter Property="Background" Value="{DynamicResource BadgeSuccessBg}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsReleaseModalUpdateAvailable}" Value="True">
                                                         <Setter Property="Background" Value="{DynamicResource BadgeUpdateBg}" />
@@ -2018,7 +2000,7 @@
                                         <TextBlock Text="{Binding ReleaseModalBadgeText}" FontSize="11" FontWeight="SemiBold">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="#166534" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource BadgeSuccessFg}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsReleaseModalUpdateAvailable}" Value="True">
                                                             <Setter Property="Foreground" Value="{DynamicResource BadgeUpdateFg}" />
@@ -2075,7 +2057,7 @@
                                                             <ColumnDefinition Width="14" />
                                                             <ColumnDefinition Width="*" />
                                                         </Grid.ColumnDefinitions>
-                                                        <TextBlock Text="•" Foreground="{StaticResource AccentBlue}" FontWeight="Bold" FontSize="13" />
+                                                        <TextBlock Text="•" Foreground="{StaticResource AccentBlue}" FontWeight="SemiBold" FontSize="13" />
                                                         <TextBlock Grid.Column="1" Text="{Binding Text}" Foreground="{DynamicResource TextSecondary}"
                                                                    FontSize="13" LineHeight="20" TextWrapping="Wrap" />
                                                     </Grid>

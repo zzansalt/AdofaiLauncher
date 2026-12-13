@@ -19,11 +19,15 @@
 
     <SolidColorBrush x:Key="BadgeNeutralBg" Color="#EEF2F6" />
     <SolidColorBrush x:Key="BadgeNeutralFg" Color="#334155" />
+    <SolidColorBrush x:Key="BadgeSuccessBg" Color="#DCFCE7" />
+    <SolidColorBrush x:Key="BadgeSuccessFg" Color="#166534" />
     <SolidColorBrush x:Key="BadgeUpdateBg" Color="#FEF3C7" />
     <SolidColorBrush x:Key="BadgeUpdateFg" Color="#92400E" />
     <SolidColorBrush x:Key="ErrorBannerBg" Color="#FEF2F2" />
     <SolidColorBrush x:Key="ErrorBannerBorder" Color="#FCA5A5" />
     <SolidColorBrush x:Key="ErrorBannerFg" Color="#B91C1C" />
+    <SolidColorBrush x:Key="FocusRingBrush" Color="#2563EB" />
+    <SolidColorBrush x:Key="ModalBackdropBg" Color="#7A0F172A" />
 
     <SolidColorBrush x:Key="ConsoleBg" Color="#F8FAFC" />
     <SolidColorBrush x:Key="ConsoleFg" Color="#1E293B" />

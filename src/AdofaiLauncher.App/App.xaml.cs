@@ -47,6 +47,10 @@ public partial class App : Application
         paths.EnsureBaseDirectories();
 
         var logger = new FileLogger(paths);
+        DispatcherUnhandledException += (_, args) =>
+        {
+            logger.Error("App", $"Unhandled UI exception: {args.Exception}");
+        };
         var settingsService = new LauncherSettingsService(paths, logger);
         var initialSettings = settingsService.Load();
         ApplyTheme(initialSettings.IsDarkTheme);

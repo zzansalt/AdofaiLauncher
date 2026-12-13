@@ -121,6 +121,50 @@ public partial class MainWindow : Window
     private void StatusToast_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) =>
         HideToast();
 
+    private void SteamCmdConsoleBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.TextBox box)
+            box.ScrollToEnd();
+    }
+
+    private void SteamCmdPlainInput_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter)
+        {
+            e.Handled = true;
+            SendEmbeddedSteamCmdInput();
+        }
+    }
+
+    private void SteamCmdPasswordInput_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter)
+        {
+            e.Handled = true;
+            SendEmbeddedSteamCmdInput();
+        }
+    }
+
+    private void SteamCmdSendButton_Click(object sender, RoutedEventArgs e) =>
+        SendEmbeddedSteamCmdInput();
+
+    private void SendEmbeddedSteamCmdInput()
+    {
+        if (_attachedVm is null)
+            return;
+
+        if (_attachedVm.IsSteamCmdPasswordMode)
+        {
+            var secret = SteamCmdPasswordInput.Password;
+            SteamCmdPasswordInput.Clear();
+            _attachedVm.SendSteamCmdInput(secret, isSecret: true);
+        }
+        else
+        {
+            _attachedVm.SendSteamCmdInputCommand.Execute(null);
+        }
+    }
+
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) =>
         WindowState = WindowState.Minimized;
 

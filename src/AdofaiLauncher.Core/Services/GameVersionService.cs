@@ -389,7 +389,9 @@ public sealed partial class GameVersionService
         string? displayName = null,
         IProgress<DownloadProgress>? progress = null,
         CancellationToken cancellationToken = default,
-        string? customVersionsRoot = null)
+        string? customVersionsRoot = null,
+        Action<string>? onConsoleOutput = null,
+        Action<Action<string>?>? onInputSinkReady = null)
     {
         var trimmedBranch = branchName?.Trim() ?? string.Empty;
         var trimmedPassword = betaPassword?.Trim() ?? string.Empty;
@@ -469,60 +471,82 @@ public sealed partial class GameVersionService
             opName,
             0,
             null,
-            CoreStrings.T("Complete Steam login/Guard in the SteamCMD window (cached automatically after first login)...", "열린 SteamCMD 창에서 로그인 및 다운로드를 완료해 주세요 (최초 1회 이후 자동 유지)...")));
+            CoreStrings.T("Running SteamCMD inside launcher...", "런처 내부 콘솔에서 SteamCMD 실행 중...")));
 
         try
         {
-            // Launch Valve's official steamcmd.exe interactively so password & Steam Guard stay strictly inside SteamCMD.
-            var psi = new ProcessStartInfo
+            var args = new List<string>
             {
-                FileName = steamCmdExe,
-                WorkingDirectory = Path.GetDirectoryName(steamCmdExe) ?? _paths.SteamCmdDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = false
+                "+force_install_dir", installDir,
+                "+login", trimmedUser
             };
-            psi.ArgumentList.Add("+force_install_dir");
-            psi.ArgumentList.Add(installDir);
-            psi.ArgumentList.Add("+login");
-            psi.ArgumentList.Add(trimmedUser);
 
             foreach (var candidateBranch in candidateBranches)
             {
-                psi.ArgumentList.Add("+app_update");
-                psi.ArgumentList.Add(AdofaiSteamAppId.ToString());
+                args.Add("+app_update");
+                args.Add(AdofaiSteamAppId.ToString());
 
                 if (!candidateBranch.Equals("public", StringComparison.OrdinalIgnoreCase))
                 {
-                    psi.ArgumentList.Add("-beta");
-                    psi.ArgumentList.Add(candidateBranch);
+                    args.Add("-beta");
+                    args.Add(candidateBranch);
                     if (!string.IsNullOrWhiteSpace(trimmedPassword))
                     {
-                        psi.ArgumentList.Add("-betapassword");
-                        psi.ArgumentList.Add(trimmedPassword);
+                        args.Add("-betapassword");
+                        args.Add(trimmedPassword);
                     }
                 }
 
-                psi.ArgumentList.Add("validate");
+                args.Add("validate");
             }
 
-            psi.ArgumentList.Add("+quit");
+            args.Add("+quit");
 
             _logger.Info("Versions", CoreStrings.T(
-                $"Starting SteamCMD download using '{steamCmdExe}' (candidates={candidateBranches.Count}, private={isPrivateBranch}) into {installDir}.",
-                $"SteamCMD 버전 다운로드 시작 (후보 브랜치 {candidateBranches.Count}개, 비공개={isPrivateBranch})"));
+                $"Starting embedded SteamCMD download using '{steamCmdExe}' (candidates={candidateBranches.Count}, private={isPrivateBranch}) into {installDir}.",
+                $"내장 SteamCMD 버전 다운로드 시작 (후보 브랜치 {candidateBranches.Count}개, 비공개={isPrivateBranch})"));
 
-            using var process = Process.Start(psi);
-            if (process is null)
-                return OperationResult<GameVersionRecord>.Fail(CoreStrings.T("Failed to launch SteamCMD window.", "SteamCMD 창을 실행할 수 없습니다."));
+            int exitCode;
+            using (var conPty = new ConPtyProcess())
+            {
+                conPty.OutputReceived += chunk =>
+                {
+                    onConsoleOutput?.Invoke(chunk);
+                    var pct = ConPtyProcess.TryParseSteamCmdProgressPercent(chunk);
+                    if (pct.HasValue)
+                    {
+                        progress?.Report(new DownloadProgress(
+                            opName,
+                            (long)(pct.Value * 100),
+                            10000,
+                            CoreStrings.T($"Downloading via SteamCMD ({pct.Value:0.0}%)", $"SteamCMD 다운로드 중 ({pct.Value:0.0}%)")));
+                    }
+                };
 
-            await process.WaitForExitAsync(cancellationToken);
+                onInputSinkReady?.Invoke(conPty.SendInputLine);
+                try
+                {
+                    exitCode = await conPty.RunAsync(
+                        steamCmdExe,
+                        args,
+                        Path.GetDirectoryName(steamCmdExe) ?? _paths.SteamCmdDirectory,
+                        cancellationToken);
+                }
+                finally
+                {
+                    onInputSinkReady?.Invoke(null);
+                }
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+                return OperationResult<GameVersionRecord>.Fail(CoreStrings.T("SteamCMD download was cancelled.", "SteamCMD 다운로드가 취소되었습니다."));
 
             var validation = _gamePathService.ValidateGamePath(installDir);
             if (!validation.IsValid)
             {
                 return OperationResult<GameVersionRecord>.Fail(CoreStrings.T(
-                    $"SteamCMD finished (exit code {process.ExitCode}), but ADOFAI files were not downloaded. Check your Steam login or beta access code.",
-                    $"SteamCMD가 종료되었지만(코드 {process.ExitCode}) ADOFAI 파일이 확인되지 않았습니다. Steam 로그인 또는 비공개 베타 코드를 확인해 주세요."));
+                    $"SteamCMD finished (exit code {exitCode}), but ADOFAI files were not downloaded. Check the embedded SteamCMD log, login, or beta access code.",
+                    $"SteamCMD가 종료되었지만(코드 {exitCode}) ADOFAI 파일이 확인되지 않았습니다. 아래 SteamCMD 콘솔 출력과 로그인 또는 비공개 베타 코드를 확인해 주세요."));
             }
 
             // Ensure steam_appid.txt exists so Steamworks initializes cleanly when launching outside steamapps/common.
@@ -564,6 +588,10 @@ public sealed partial class GameVersionService
 
             _logger.Info("Versions", CoreStrings.T($"Downloaded game version '{record.DisplayName}' (branch: {resolvedBranchName}, build: {record.BuildId}).", $"게임 버전 '{record.DisplayName}' 다운로드 완료 (브랜치: {resolvedBranchName})"));
             return OperationResult<GameVersionRecord>.Ok(record, CoreStrings.T($"Ready: game version '{record.DisplayName}'.", $"게임 버전 '{record.DisplayName}' 준비가 완료되었습니다."));
+        }
+        catch (OperationCanceledException)
+        {
+            return OperationResult<GameVersionRecord>.Fail(CoreStrings.T("SteamCMD download was cancelled.", "SteamCMD 다운로드가 취소되었습니다."));
         }
         catch (Exception ex)
         {

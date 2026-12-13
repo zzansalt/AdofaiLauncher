@@ -247,4 +247,27 @@ public sealed class InstanceServiceTests
         instanceService.ResetVersionOnInstances(reg.Data.Id);
         Assert.Equal(GameVersionIds.DefaultPublic, instanceService.LoadInstanceConfig(cloned.Data.Id)!.GameVersionId);
     }
+
+    [Fact]
+    public async Task ConPtyProcess_StripsAnsi_ParsesProgress_AndRunsRealWindowsCommand()
+    {
+        var stripped = ConPtyProcess.StripAnsiAndControlSequences("\x1B]0;SteamCMD\x07\x1B[32mUpdate state (0x61) downloading, progress: 42.75 (100 / 234)\x1B[0m\r\n");
+        Assert.Equal("Update state (0x61) downloading, progress: 42.75 (100 / 234)\n", stripped);
+        Assert.Equal(42.75, ConPtyProcess.TryParseSteamCmdProgressPercent(stripped));
+        Assert.True(ConPtyProcess.LooksLikePasswordPrompt("Logging in user 'player' to Steam Public...\npassword:"));
+        Assert.False(ConPtyProcess.LooksLikePasswordPrompt("Steam Guard code:"));
+        Assert.Equal("\"C:\\My Dir\\steamcmd.exe\" +login user +force_install_dir \"C:\\My Versions\\awc2027\"",
+            ConPtyProcess.BuildCommandLine(@"C:\My Dir\steamcmd.exe", ["+login", "user", "+force_install_dir", @"C:\My Versions\awc2027"]));
+
+        if (OperatingSystem.IsWindows())
+        {
+            var captured = new System.Text.StringBuilder();
+            using var conPty = new ConPtyProcess();
+            conPty.OutputReceived += chunk => captured.Append(chunk);
+            var cmdExe = Environment.GetEnvironmentVariable("ComSpec") ?? @"C:\Windows\System32\cmd.exe";
+            var exit = await conPty.RunAsync(cmdExe, ["/c", "echo", "CONPTY_SMOKE_OK"], Environment.CurrentDirectory);
+            Assert.Equal(0, exit);
+            Assert.Contains("CONPTY_SMOKE_OK", captured.ToString());
+        }
+    }
 }

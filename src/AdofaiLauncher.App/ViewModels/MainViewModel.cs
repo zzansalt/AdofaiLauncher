@@ -216,6 +216,12 @@ public sealed partial class MainViewModel : ObservableObject
     private string _localVersionName = string.Empty;
     private bool _localVersionIsPrivate;
     private bool _isDownloadingGameVersion;
+    private string _steamCmdConsoleOutput = string.Empty;
+    private string _steamCmdInputText = string.Empty;
+    private bool _isSteamCmdInputActive;
+    private bool _isSteamCmdPasswordMode;
+    private Action<string>? _steamCmdInputSink;
+    private CancellationTokenSource? _steamCmdCts;
 
     private string _modCatalogUrl = string.Empty;
     private string _tufApiBaseUrl = string.Empty;
@@ -329,6 +335,8 @@ public sealed partial class MainViewModel : ObservableObject
         CloseVersionManagerModalCommand = new RelayCommand(() => IsVersionManagerModalOpen = false);
         FetchSteamBranchesCommand = new AsyncRelayCommand(FetchSteamBranchesAsync);
         DownloadSteamVersionCommand = new AsyncRelayCommand(DownloadSteamVersionAsync);
+        CancelSteamVersionDownloadCommand = new RelayCommand(CancelSteamVersionDownload);
+        SendSteamCmdInputCommand = new RelayCommand(SendSteamCmdPlainInput);
         BrowseVersionsDirectoryCommand = new RelayCommand(BrowseVersionsDirectory);
         ResetVersionsDirectoryCommand = new RelayCommand(ResetVersionsDirectory);
         BrowseLocalVersionFolderCommand = new RelayCommand(BrowseLocalVersionFolder);
@@ -883,10 +891,35 @@ public sealed partial class MainViewModel : ObservableObject
         set
         {
             if (SetProperty(ref _isDownloadingGameVersion, value))
+            {
                 RaisePropertyChanged(nameof(CanDownloadGameVersion));
+                RaisePropertyChanged(nameof(ShowSteamCmdConsole));
+            }
         }
     }
     public bool CanDownloadGameVersion => !IsDownloadingGameVersion;
+    public string SteamCmdConsoleOutput
+    {
+        get => _steamCmdConsoleOutput;
+        set
+        {
+            if (SetProperty(ref _steamCmdConsoleOutput, value))
+                RaisePropertyChanged(nameof(ShowSteamCmdConsole));
+        }
+    }
+    public bool ShowSteamCmdConsole => IsDownloadingGameVersion || !string.IsNullOrWhiteSpace(SteamCmdConsoleOutput);
+    public string SteamCmdInputText { get => _steamCmdInputText; set => SetProperty(ref _steamCmdInputText, value); }
+    public bool IsSteamCmdInputActive { get => _isSteamCmdInputActive; set => SetProperty(ref _isSteamCmdInputActive, value); }
+    public bool IsSteamCmdPasswordMode
+    {
+        get => _isSteamCmdPasswordMode;
+        set
+        {
+            if (SetProperty(ref _isSteamCmdPasswordMode, value))
+                RaisePropertyChanged(nameof(IsSteamCmdPlainMode));
+        }
+    }
+    public bool IsSteamCmdPlainMode => !IsSteamCmdPasswordMode;
 
     public string ModCatalogUrl { get => _modCatalogUrl; set => SetProperty(ref _modCatalogUrl, value); }
     public string TufApiBaseUrl { get => _tufApiBaseUrl; set => SetProperty(ref _tufApiBaseUrl, value); }
@@ -1093,6 +1126,8 @@ public sealed partial class MainViewModel : ObservableObject
     public RelayCommand CloseVersionManagerModalCommand { get; }
     public AsyncRelayCommand FetchSteamBranchesCommand { get; }
     public AsyncRelayCommand DownloadSteamVersionCommand { get; }
+    public RelayCommand CancelSteamVersionDownloadCommand { get; }
+    public RelayCommand SendSteamCmdInputCommand { get; }
     public RelayCommand BrowseVersionsDirectoryCommand { get; }
     public RelayCommand ResetVersionsDirectoryCommand { get; }
     public RelayCommand BrowseLocalVersionFolderCommand { get; }
@@ -2393,6 +2428,46 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    public void SendSteamCmdInput(string text, bool isSecret)
+    {
+        var sink = _steamCmdInputSink;
+        if (sink is null)
+            return;
+
+        sink(text);
+        if (isSecret)
+        {
+            AppendSteamCmdOutput("********\n");
+            IsSteamCmdPasswordMode = false;
+        }
+    }
+
+    private void SendSteamCmdPlainInput()
+    {
+        var text = SteamCmdInputText;
+        SteamCmdInputText = string.Empty;
+        SendSteamCmdInput(text, isSecret: false);
+    }
+
+    private void CancelSteamVersionDownload()
+    {
+        try { _steamCmdCts?.Cancel(); } catch { }
+    }
+
+    private void AppendSteamCmdOutput(string chunk)
+    {
+        if (string.IsNullOrEmpty(chunk))
+            return;
+
+        var combined = _steamCmdConsoleOutput + chunk;
+        if (combined.Length > 24000)
+            combined = combined[^20000..];
+        SteamCmdConsoleOutput = combined;
+
+        if (ConPtyProcess.LooksLikePasswordPrompt(combined))
+            IsSteamCmdPasswordMode = true;
+    }
+
     private async Task DownloadSteamVersionAsync()
     {
         if (IsDownloadingGameVersion)
@@ -2407,6 +2482,12 @@ public sealed partial class MainViewModel : ObservableObject
         var betaCode = IsPrivateSteamBranch ? PrivateBetaCode.Trim() : selectedPresetPassword;
 
         IsDownloadingGameVersion = true;
+        SteamCmdConsoleOutput = CoreStrings.T("Starting SteamCMD...\n", "SteamCMD 시작 중...\n");
+        SteamCmdInputText = string.Empty;
+        IsSteamCmdPasswordMode = false;
+        _steamCmdCts?.Dispose();
+        _steamCmdCts = new CancellationTokenSource();
+
         var progress = CreateProgressReporter();
         try
         {
@@ -2427,7 +2508,14 @@ public sealed partial class MainViewModel : ObservableObject
                 effectivePrivate,
                 SteamVersionDisplayName,
                 progress,
-                customVersionsRoot: customVersionsRoot);
+                _steamCmdCts.Token,
+                customVersionsRoot: customVersionsRoot,
+                onConsoleOutput: chunk => RunOnUi(() => AppendSteamCmdOutput(chunk)),
+                onInputSinkReady: sink => RunOnUi(() =>
+                {
+                    _steamCmdInputSink = sink;
+                    IsSteamCmdInputActive = sink is not null;
+                }));
 
             if (!res.Success || res.Data is null)
             {
@@ -2443,8 +2531,13 @@ public sealed partial class MainViewModel : ObservableObject
         }
         finally
         {
+            _steamCmdInputSink = null;
+            IsSteamCmdInputActive = false;
+            IsSteamCmdPasswordMode = false;
             IsProgressVisible = false;
             IsDownloadingGameVersion = false;
+            _steamCmdCts?.Dispose();
+            _steamCmdCts = null;
         }
     }
 

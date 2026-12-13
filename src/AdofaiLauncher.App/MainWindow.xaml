@@ -1818,9 +1818,49 @@
                                         <TextBlock Text="{DynamicResource SteamCmdAuthHint}" Foreground="{DynamicResource TextMuted}" FontSize="11.5"
                                                    TextWrapping="Wrap" Margin="0,0,0,10" />
 
-                                        <Button Content="{DynamicResource BtnDownloadSteamBranch}" Command="{Binding DownloadSteamVersionCommand}"
-                                                IsEnabled="{Binding CanDownloadGameVersion}"
-                                                Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" />
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button Content="{DynamicResource BtnCancel}" Command="{Binding CancelSteamVersionDownloadCommand}"
+                                                    Visibility="{Binding IsDownloadingGameVersion, Converter={StaticResource BoolToVis}}"
+                                                    Style="{StaticResource FireButton}" Margin="0,0,8,0" />
+                                            <Button Content="{DynamicResource BtnDownloadSteamBranch}" Command="{Binding DownloadSteamVersionCommand}"
+                                                    IsEnabled="{Binding CanDownloadGameVersion}"
+                                                    Style="{StaticResource PrimaryButton}" />
+                                        </StackPanel>
+
+                                        <!-- Embedded SteamCMD Interactive Console -->
+                                        <Border Background="{DynamicResource ConsoleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                                CornerRadius="8" Padding="10" Margin="0,10,0,0"
+                                                Visibility="{Binding ShowSteamCmdConsole, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel>
+                                                <TextBox x:Name="SteamCmdConsoleBox" Text="{Binding SteamCmdConsoleOutput, Mode=OneWay}"
+                                                         IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                         Background="Transparent" Foreground="{DynamicResource ConsoleFg}" BorderThickness="0"
+                                                         FontFamily="Consolas, Malgun Gothic" FontSize="11.5" Height="168" Padding="0"
+                                                         TextChanged="SteamCmdConsoleBox_TextChanged" />
+
+                                                <Grid Margin="0,8,0,0" Visibility="{Binding IsSteamCmdInputActive, Converter={StaticResource BoolToVis}}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBox x:Name="SteamCmdPlainInput" Text="{Binding SteamCmdInputText, UpdateSourceTrigger=PropertyChanged}"
+                                                             Tag="{DynamicResource SteamCmdInputPlaceholder}"
+                                                             Visibility="{Binding IsSteamCmdPlainMode, Converter={StaticResource BoolToVis}}"
+                                                             KeyDown="SteamCmdPlainInput_KeyDown" Margin="0,0,8,0" />
+                                                    <PasswordBox x:Name="SteamCmdPasswordInput"
+                                                                 Visibility="{Binding IsSteamCmdPasswordMode, Converter={StaticResource BoolToVis}}"
+                                                                 Background="{DynamicResource InputBg}" Foreground="{DynamicResource TextPrimary}"
+                                                                 BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" Padding="10,7"
+                                                                 KeyDown="SteamCmdPasswordInput_KeyDown" Margin="0,0,8,0" />
+                                                    <CheckBox Grid.Column="1" Content="{DynamicResource CheckMaskInput}" IsChecked="{Binding IsSteamCmdPasswordMode}"
+                                                              Foreground="{DynamicResource ConsoleFg}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <Button Grid.Column="2" Content="{DynamicResource BtnSendInput}" Click="SteamCmdSendButton_Click"
+                                                            Style="{StaticResource PrimaryButton}" Padding="12,6" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </Border>
                                     </StackPanel>
                                 </Border>
 

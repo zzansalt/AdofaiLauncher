@@ -1387,11 +1387,15 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <StackPanel Grid.Row="0" Margin="0,0,0,16">
-                            <TextBlock Text="{DynamicResource InstancesTitle}" FontSize="22" FontWeight="SemiBold" />
-                            <TextBlock Text="{DynamicResource InstancesSubtitle}"
-                                       Foreground="{DynamicResource TextMuted}" FontSize="13" Margin="0,4,0,0" />
-                        </StackPanel>
+                        <Grid Grid.Row="0" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource InstancesTitle}" FontSize="22" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource InstancesSubtitle}"
+                                           Foreground="{DynamicResource TextMuted}" FontSize="13" Margin="0,4,0,0" />
+                            </StackPanel>
+                            <Button Content="{DynamicResource BtnManageVersions}" Command="{Binding OpenVersionManagerModalCommand}"
+                                    Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
 
                         <Grid Grid.Row="1">
                             <Grid.ColumnDefinitions>
@@ -1423,7 +1427,11 @@
                                             <DataTemplate>
                                                 <StackPanel Margin="8,6">
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding Mods.Count, StringFormat='{}{0} mods'}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,2,0,0" />
+                                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                        <TextBlock Text="{Binding Mods.Count, StringFormat='{}{0} mods'}" Foreground="{DynamicResource TextMuted}" FontSize="12" />
+                                                        <TextBlock Text=" · " Foreground="{DynamicResource TextMuted}" FontSize="12" />
+                                                        <TextBlock Text="{Binding GameVersionDisplay}" Foreground="{DynamicResource TextSecondary}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
                                                 </StackPanel>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
@@ -1447,6 +1455,17 @@
 
                                         <TextBlock Text="{DynamicResource LabelInstanceName}" Foreground="{DynamicResource TextMuted}" FontSize="12" />
                                         <TextBox Text="{Binding EditInstanceName, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" />
+                                        <TextBlock Text="{DynamicResource LabelGameVersion}" Foreground="{DynamicResource TextMuted}" FontSize="12" />
+                                        <Grid Margin="0,4,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox ItemsSource="{Binding AvailableGameVersions}" SelectedItem="{Binding SelectedInstanceGameVersion}"
+                                                      DisplayMemberPath="Label" Margin="0,0,8,0" />
+                                            <Button Grid.Column="1" Content="{DynamicResource BtnAddManageVersions}" Command="{Binding OpenVersionManagerModalCommand}"
+                                                    Style="{StaticResource SecondaryButton}" />
+                                        </Grid>
                                         <TextBlock Text="{DynamicResource LabelLaunchArgs}" Foreground="{DynamicResource TextMuted}" FontSize="12" />
                                         <TextBox Text="{Binding EditInstanceLaunchArgs, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" />
                                         <TextBlock Text="{DynamicResource LabelNotes}" Foreground="{DynamicResource TextMuted}" FontSize="12" />
@@ -1694,6 +1713,172 @@
                         </Border>
                     </StackPanel>
                 </Grid>
+            </Grid>
+
+            <!-- Full-Window In-App Game Version Manager Modal Overlay -->
+            <Grid Grid.ColumnSpan="2" Visibility="{Binding IsVersionManagerModalOpen, Converter={StaticResource BoolToVis}}">
+                <Button Command="{Binding CloseVersionManagerModalCommand}" Focusable="False" Cursor="Arrow">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="#7A000000" />
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+
+                <Border Width="620" MinHeight="360" MaxHeight="600" Margin="24,28"
+                        Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderStrong}"
+                        BorderThickness="1" CornerRadius="14" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <DockPanel>
+                        <!-- Header -->
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                            <TextBlock Text="{DynamicResource VersionModalTitle}" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="{DynamicResource VersionModalSubtitle}" Foreground="{DynamicResource TextMuted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        </StackPanel>
+
+                        <!-- Footer -->
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                            <Button Content="{DynamicResource BtnClose}" Command="{Binding CloseVersionManagerModalCommand}"
+                                    IsCancel="True" Style="{StaticResource SecondaryButton}" Padding="16,8" />
+                        </StackPanel>
+
+                        <!-- Scrollable Body -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
+                            <StackPanel Margin="0,0,6,0">
+                                <!-- Section 1: SteamCMD Public / Private Branch Download -->
+                                <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                        CornerRadius="10" Padding="14,12" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,8">
+                                            <TextBlock Text="{DynamicResource SteamBranchSectionTitle}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <Button Content="{DynamicResource BtnFetchSteamBranches}" Command="{Binding FetchSteamBranchesCommand}"
+                                                    IsEnabled="{Binding CanDownloadGameVersion}"
+                                                    Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Padding="10,4" FontSize="12" />
+                                        </Grid>
+
+                                        <CheckBox Content="{DynamicResource CheckUsePrivateBranch}" IsChecked="{Binding IsPrivateSteamBranch}" Margin="0,0,0,10" />
+
+                                        <!-- Public Branch Picker -->
+                                        <StackPanel Visibility="{Binding IsPublicSteamBranch, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                                            <TextBlock Text="{DynamicResource LabelPublicBranch}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                            <ComboBox ItemsSource="{Binding SteamBranchOptions}" SelectedItem="{Binding SelectedSteamBranch}"
+                                                      DisplayMemberPath="DisplayLabel" />
+                                        </StackPanel>
+
+                                        <!-- Private Beta Branch Inputs -->
+                                        <Grid Visibility="{Binding IsPrivateSteamBranch, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="10" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="{DynamicResource LabelPrivateBranchName}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                                <TextBox Text="{Binding PrivateBranchName, UpdateSourceTrigger=PropertyChanged}"
+                                                         Tag="{DynamicResource PrivateBranchPlaceholder}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="{DynamicResource LabelBetaAccessCode}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                                <TextBox Text="{Binding PrivateBetaCode, UpdateSourceTrigger=PropertyChanged}"
+                                                         Tag="{DynamicResource BetaCodePlaceholder}" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="10" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="{DynamicResource LabelSteamUsername}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                                <TextBox Text="{Binding SteamUsername, UpdateSourceTrigger=PropertyChanged}"
+                                                         Tag="{DynamicResource SteamUsernamePlaceholder}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="{DynamicResource LabelVersionAlias}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                                <TextBox Text="{Binding SteamVersionDisplayName, UpdateSourceTrigger=PropertyChanged}"
+                                                         Tag="{DynamicResource VersionAliasPlaceholder}" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <TextBlock Text="{DynamicResource SteamCmdAuthHint}" Foreground="{DynamicResource TextMuted}" FontSize="11.5"
+                                                   TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                                        <Button Content="{DynamicResource BtnDownloadSteamBranch}" Command="{Binding DownloadSteamVersionCommand}"
+                                                IsEnabled="{Binding CanDownloadGameVersion}"
+                                                Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Section 2: Link Local Version Folder -->
+                                <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                        CornerRadius="10" Padding="14,12" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource LocalVersionSectionTitle}" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,8" />
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Text="{Binding LocalVersionFolderPath, UpdateSourceTrigger=PropertyChanged}"
+                                                     Tag="{DynamicResource LocalFolderPlaceholder}" Margin="0,0,8,0" />
+                                            <Button Grid.Column="1" Content="{DynamicResource BtnBrowse}" Command="{Binding BrowseLocalVersionFolderCommand}"
+                                                    Style="{StaticResource SecondaryButton}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Text="{Binding LocalVersionName, UpdateSourceTrigger=PropertyChanged}"
+                                                     Tag="{DynamicResource LocalVersionNamePlaceholder}" Margin="0,0,10,0" />
+                                            <CheckBox Grid.Column="1" Content="{DynamicResource CheckMarkPrivate}" IsChecked="{Binding LocalVersionIsPrivate}"
+                                                      VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <Button Grid.Column="2" Content="{DynamicResource BtnRegisterLocalVersion}" Command="{Binding RegisterLocalVersionCommand}"
+                                                    Style="{StaticResource SecondaryButton}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Section 3: Registered Versions List -->
+                                <TextBlock Text="{DynamicResource RegisteredVersionsTitle}" FontSize="13.5" FontWeight="SemiBold" Margin="0,2,0,8" />
+                                <ItemsControl ItemsSource="{Binding AvailableGameVersions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                                    CornerRadius="8" Padding="12,9" Margin="0,0,0,6">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Margin="0,0,10,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                                                            <Border Background="{DynamicResource BadgeNeutralBg}" CornerRadius="5" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding BadgeText}" Foreground="{DynamicResource BadgeNeutralFg}" FontSize="10.5" FontWeight="SemiBold" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding PathSummary}" Foreground="{DynamicResource TextMuted}" FontSize="11.5"
+                                                                   TextTrimming="CharacterEllipsis" Margin="0,3,0,0" ToolTip="{Binding PathSummary}" />
+                                                    </StackPanel>
+                                                    <Button Grid.Column="1" Content="{DynamicResource BtnDelete}"
+                                                            Command="{Binding DataContext.DeleteGameVersionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"
+                                                            Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}"
+                                                            Style="{StaticResource FireButton}" VerticalAlignment="Center" Padding="10,4" FontSize="12" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
             </Grid>
 
             <!-- Full-Window In-App Confirmation Modal Overlay -->

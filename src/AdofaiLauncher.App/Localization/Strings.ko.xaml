@@ -153,6 +153,34 @@
     <sys:String x:Key="CheckInclude">포함</sys:String>
     <sys:String x:Key="CheckEnabled">활성화</sys:String>
     <sys:String x:Key="BtnSaveConfig">구성 저장</sys:String>
+    <sys:String x:Key="BtnManageVersions">게임 버전 관리</sys:String>
+    <sys:String x:Key="LabelGameVersion">게임 버전</sys:String>
+    <sys:String x:Key="BtnAddManageVersions">추가 / 관리</sys:String>
+    <sys:String x:Key="VersionModalTitle">게임 버전 관리</sys:String>
+    <sys:String x:Key="VersionModalSubtitle">SteamCMD로 공개·비공개 베타 버전을 다운로드하거나 이미 받아둔 로컬 얼불춤 폴더를 등록합니다. 기본값은 기본 공개 버전입니다.</sys:String>
+    <sys:String x:Key="SteamBranchSectionTitle">Steam 브랜치 다운로드 (SteamCMD)</sys:String>
+    <sys:String x:Key="BtnFetchSteamBranches">브랜치 조회</sys:String>
+    <sys:String x:Key="CheckUsePrivateBranch">비공개 베타 버전 불러오기 (액세스 코드 입력)</sys:String>
+    <sys:String x:Key="LabelPublicBranch">공개 브랜치</sys:String>
+    <sys:String x:Key="LabelPrivateBranchName">비공개 브랜치 이름</sys:String>
+    <sys:String x:Key="PrivateBranchPlaceholder">예: beta, release-r120</sys:String>
+    <sys:String x:Key="LabelBetaAccessCode">베타 액세스 코드</sys:String>
+    <sys:String x:Key="BetaCodePlaceholder">Steam 비공개 베타 코드 입력</sys:String>
+    <sys:String x:Key="LabelSteamUsername">Steam 계정 아이디</sys:String>
+    <sys:String x:Key="SteamUsernamePlaceholder">Steam 로그인 아이디</sys:String>
+    <sys:String x:Key="LabelVersionAlias">표시 이름 (선택)</sys:String>
+    <sys:String x:Key="VersionAliasPlaceholder">비워두면 브랜치 이름 사용</sys:String>
+    <sys:String x:Key="SteamCmdAuthHint">비밀번호와 Steam Guard 인증은 Valve 공식 SteamCMD 창에서 직접 입력합니다. 런처는 Steam 비밀번호를 저장하지 않습니다.</sys:String>
+    <sys:String x:Key="BtnDownloadSteamBranch">SteamCMD로 다운로드</sys:String>
+    <sys:String x:Key="LocalVersionSectionTitle">로컬 게임 버전 폴더 등록</sys:String>
+    <sys:String x:Key="LocalFolderPlaceholder">A Dance of Fire and Ice.exe가 있는 폴더</sys:String>
+    <sys:String x:Key="LocalVersionNamePlaceholder">버전 표시 이름 (예: r99, 비공개 빌드)</sys:String>
+    <sys:String x:Key="CheckMarkPrivate">비공개</sys:String>
+    <sys:String x:Key="BtnRegisterLocalVersion">폴더 등록</sys:String>
+    <sys:String x:Key="RegisteredVersionsTitle">등록된 게임 버전</sys:String>
+    <sys:String x:Key="ConfirmDeleteVersionTitle">게임 버전 제거</sys:String>
+    <sys:String x:Key="ConfirmDeleteVersionBody">다운로드한 '{0}' 버전을 디스크에서 삭제할까요?&#10;이 버전을 쓰던 인스턴스는 기본 공개 버전으로 돌아갑니다.</sys:String>
+    <sys:String x:Key="ConfirmUnlinkVersionBody">로컬 버전 '{0}'의 연결을 해제할까요?&#10;디스크의 실제 게임 폴더는 삭제되지 않습니다.</sys:String>
 
     <!-- Play & Logs -->
     <sys:String x:Key="PlayTitle">게임 실행</sys:String>

@@ -79,11 +79,16 @@ public sealed class InstanceService
         if (!File.Exists(cfgPath))
             return null;
 
-        return JsonStore.LoadOrDefault(
+        var cfg = JsonStore.LoadOrDefault(
             cfgPath,
             SchemaVersions.CurrentInstances,
             c => c.SchemaVersion,
             () => new InstanceConfig { Id = instanceId });
+
+        if (string.IsNullOrWhiteSpace(cfg.GameVersionId))
+            cfg.GameVersionId = GameVersionIds.DefaultPublic;
+
+        return cfg;
     }
 
     public OperationResult<InstanceConfig> CreateInstance(string name, string? launchArguments = null, string? notes = null)
@@ -139,6 +144,9 @@ public sealed class InstanceService
             return created;
 
         var cloned = created.Data;
+        cloned.GameVersionId = string.IsNullOrWhiteSpace(sourceConfig.GameVersionId)
+            ? GameVersionIds.DefaultPublic
+            : sourceConfig.GameVersionId;
         cloned.Mods = sourceConfig.Mods
             .Select(m => new InstanceModEntry
             {
@@ -206,7 +214,8 @@ public sealed class InstanceService
         string targetInstanceId,
         string? currentActiveInstanceId,
         string gamePath,
-        bool isGameRunning)
+        bool isGameRunning,
+        string? currentActiveGamePath = null)
     {
         if (isGameRunning)
             return OperationResult.Fail(CoreStrings.T("Cannot switch instances while the game is running.", "게임이 실행 중일 때는 인스턴스를 전환할 수 없습니다. 게임을 먼저 종료해 주세요."));
@@ -226,7 +235,12 @@ public sealed class InstanceService
         {
             // 1. Snapshot current active instance's per-mod config files before switching away.
             if (!string.IsNullOrWhiteSpace(currentActiveInstanceId))
-                CaptureCurrentModConfigs(currentActiveInstanceId, gameModsDir);
+            {
+                var snapshotModsDir = !string.IsNullOrWhiteSpace(currentActiveGamePath)
+                    ? Path.Combine(currentActiveGamePath, "Mods")
+                    : gameModsDir;
+                CaptureCurrentModConfigs(currentActiveInstanceId, snapshotModsDir);
+            }
 
             // 2. Remove launcher-managed mod folders not included in target instance.
             var targetFolderSet = targetConfig.Mods
@@ -288,9 +302,13 @@ public sealed class InstanceService
         }
     }
 
-    public OperationResult LaunchInstance(string targetInstanceId, string? currentActiveInstanceId, string gamePath)
+    public OperationResult LaunchInstance(
+        string targetInstanceId,
+        string? currentActiveInstanceId,
+        string gamePath,
+        string? currentActiveGamePath = null)
     {
-        var switchResult = SwitchInstance(targetInstanceId, currentActiveInstanceId, gamePath, _gameProcessService.IsGameRunning);
+        var switchResult = SwitchInstance(targetInstanceId, currentActiveInstanceId, gamePath, _gameProcessService.IsGameRunning, currentActiveGamePath);
         if (!switchResult.Success)
             return switchResult;
 
@@ -348,6 +366,18 @@ public sealed class InstanceService
             var modConfigsRoot = _paths.GetInstanceModConfigsDirectory(cfg.Id);
             if (Directory.Exists(modConfigsRoot))
                 Directory.Delete(modConfigsRoot, recursive: true);
+        }
+    }
+
+    public void ResetVersionOnInstances(string deletedVersionId)
+    {
+        foreach (var cfg in GetAllInstances())
+        {
+            if (cfg.GameVersionId.Equals(deletedVersionId, StringComparison.OrdinalIgnoreCase))
+            {
+                cfg.GameVersionId = GameVersionIds.DefaultPublic;
+                SaveInstanceConfig(cfg);
+            }
         }
     }
 

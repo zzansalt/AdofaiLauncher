@@ -62,6 +62,7 @@ public partial class App : Application
         ITufMapProvider tufMapProvider = new TufApiMapProvider(_httpClient);
         var mapService = new MapService(paths, gameProcessService, _httpClient, logger);
         var instanceService = new InstanceService(paths, gamePathService, gameProcessService, modService, logger);
+        var gameVersionService = new GameVersionService(paths, gamePathService, _httpClient, logger);
         var devService = new DevEnvironmentService(gamePathService, gameProcessService, logger);
         var backupService = new BackupService(paths, logger);
         var updateService = new UpdateService(logger);
@@ -79,6 +80,7 @@ public partial class App : Application
             tufMapProvider,
             mapService,
             instanceService,
+            gameVersionService,
             devService,
             backupService,
             updateService,

@@ -7,6 +7,12 @@ public static class SchemaVersions
     public const int CurrentMapsMetadata = 1;
     public const int CurrentInstances = 1;
     public const int CurrentBackup = 1;
+    public const int CurrentVersions = 1;
+}
+
+public static class GameVersionIds
+{
+    public const string DefaultPublic = "default-public";
 }
 
 public sealed class LauncherSettings
@@ -277,9 +283,44 @@ public sealed class InstanceConfig
     public int SchemaVersion { get; set; } = SchemaVersions.CurrentInstances;
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string GameVersionId { get; set; } = GameVersionIds.DefaultPublic;
     public string LaunchArguments { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
     public List<InstanceModEntry> Mods { get; set; } = [];
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string GameVersionDisplay { get; set; } = string.Empty;
+}
+
+public sealed class GameVersionRecord
+{
+    public string Id { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public string BranchName { get; set; } = "public";
+    public bool IsDefaultPublic { get; set; }
+    public bool IsPrivateBranch { get; set; }
+    public bool IsLocalCustom { get; set; }
+    public string InstallPath { get; set; } = string.Empty;
+    public string BuildId { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public DateTimeOffset? AddedAtUtc { get; set; }
+}
+
+public sealed class GameVersionsDocument
+{
+    public int SchemaVersion { get; set; } = SchemaVersions.CurrentVersions;
+    public List<GameVersionRecord> Versions { get; set; } = [];
+}
+
+public sealed record SteamBranchInfo(
+    string Name,
+    string BuildId,
+    string Description,
+    bool PasswordRequired)
+{
+    public string DisplayLabel => string.IsNullOrWhiteSpace(Description)
+        ? (string.IsNullOrWhiteSpace(BuildId) ? Name : $"{Name} (build {BuildId})")
+        : $"{Name} — {Description}";
 }
 
 public sealed class BackupManifest

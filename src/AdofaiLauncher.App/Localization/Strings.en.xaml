@@ -153,6 +153,34 @@
     <sys:String x:Key="CheckInclude">Include</sys:String>
     <sys:String x:Key="CheckEnabled">Enabled</sys:String>
     <sys:String x:Key="BtnSaveConfig">Save Config</sys:String>
+    <sys:String x:Key="BtnManageVersions">Manage Versions</sys:String>
+    <sys:String x:Key="LabelGameVersion">Game Version</sys:String>
+    <sys:String x:Key="BtnAddManageVersions">Add / Manage</sys:String>
+    <sys:String x:Key="VersionModalTitle">Game Versions</sys:String>
+    <sys:String x:Key="VersionModalSubtitle">Download public or private Steam branches via SteamCMD, or link existing local ADOFAI folders. Default is the public Steam install.</sys:String>
+    <sys:String x:Key="SteamBranchSectionTitle">Steam Branch Download (SteamCMD)</sys:String>
+    <sys:String x:Key="BtnFetchSteamBranches">Fetch Branches</sys:String>
+    <sys:String x:Key="CheckUsePrivateBranch">Load private beta branch (with access code)</sys:String>
+    <sys:String x:Key="LabelPublicBranch">Public Branch</sys:String>
+    <sys:String x:Key="LabelPrivateBranchName">Private Branch Name</sys:String>
+    <sys:String x:Key="PrivateBranchPlaceholder">e.g. beta, release-r120</sys:String>
+    <sys:String x:Key="LabelBetaAccessCode">Beta Access Code</sys:String>
+    <sys:String x:Key="BetaCodePlaceholder">Enter Steam beta code</sys:String>
+    <sys:String x:Key="LabelSteamUsername">Steam Username</sys:String>
+    <sys:String x:Key="SteamUsernamePlaceholder">Your Steam account ID</sys:String>
+    <sys:String x:Key="LabelVersionAlias">Display Name (optional)</sys:String>
+    <sys:String x:Key="VersionAliasPlaceholder">Leave blank to use branch name</sys:String>
+    <sys:String x:Key="SteamCmdAuthHint">Password and Steam Guard are entered directly inside Valve's official SteamCMD window. AdofaiLauncher never stores your Steam password.</sys:String>
+    <sys:String x:Key="BtnDownloadSteamBranch">Download via SteamCMD</sys:String>
+    <sys:String x:Key="LocalVersionSectionTitle">Link Local Version Folder</sys:String>
+    <sys:String x:Key="LocalFolderPlaceholder">Folder containing A Dance of Fire and Ice.exe</sys:String>
+    <sys:String x:Key="LocalVersionNamePlaceholder">Version name (e.g. r99, Private Build)</sys:String>
+    <sys:String x:Key="CheckMarkPrivate">Private</sys:String>
+    <sys:String x:Key="BtnRegisterLocalVersion">Add Folder</sys:String>
+    <sys:String x:Key="RegisteredVersionsTitle">Available Game Versions</sys:String>
+    <sys:String x:Key="ConfirmDeleteVersionTitle">Remove Game Version</sys:String>
+    <sys:String x:Key="ConfirmDeleteVersionBody">Delete downloaded version '{0}' from disk?&#10;Instances using it will fall back to Default (Public).</sys:String>
+    <sys:String x:Key="ConfirmUnlinkVersionBody">Unlink local version '{0}' from the launcher?&#10;Your files on disk will not be deleted.</sys:String>
 
     <!-- Play & Logs -->
     <sys:String x:Key="PlayTitle">Play</sys:String>

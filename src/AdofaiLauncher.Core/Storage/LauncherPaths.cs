@@ -19,6 +19,10 @@ public sealed class LauncherPaths
     public string StoreDirectory => Path.Combine(DataRoot, "store");
     public string ModStoreDirectory => Path.Combine(StoreDirectory, "mods");
     public string MapStoreDirectory => Path.Combine(StoreDirectory, "maps");
+    public string VersionsDirectory => Path.Combine(DataRoot, "versions");
+    public string VersionsMetadataFile => Path.Combine(VersionsDirectory, "versions.json");
+    public string SteamCmdDirectory => Path.Combine(DataRoot, "tools", "steamcmd");
+    public string SteamCmdExePath => Path.Combine(SteamCmdDirectory, "steamcmd.exe");
     public string LogsDirectory => Path.Combine(DataRoot, "logs");
     public string TempDirectory => Path.Combine(DataRoot, "temp");
 
@@ -27,6 +31,7 @@ public sealed class LauncherPaths
     public string GetInstanceModConfigsDirectory(string instanceId) => Path.Combine(GetInstanceDirectory(instanceId), "mod-configs");
     public string GetModStorePath(string modId) => Path.Combine(ModStoreDirectory, SanitizeSegment(modId));
     public string GetMapStorePath(string folderName) => Path.Combine(MapStoreDirectory, SanitizeSegment(folderName));
+    public string GetVersionInstallPath(string versionId) => Path.Combine(VersionsDirectory, SanitizeSegment(versionId));
 
     public void EnsureBaseDirectories()
     {
@@ -34,6 +39,7 @@ public sealed class LauncherPaths
         Directory.CreateDirectory(InstancesDirectory);
         Directory.CreateDirectory(ModStoreDirectory);
         Directory.CreateDirectory(MapStoreDirectory);
+        Directory.CreateDirectory(VersionsDirectory);
         Directory.CreateDirectory(LogsDirectory);
         Directory.CreateDirectory(TempDirectory);
     }

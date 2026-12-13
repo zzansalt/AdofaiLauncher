@@ -47,6 +47,34 @@ public sealed class InstanceModItemVm : ObservableObject
     }
 }
 
+public sealed class GameVersionItemVm
+{
+    public string Id { get; init; } = string.Empty;
+    public string DisplayName { get; init; } = string.Empty;
+    public string BranchName { get; init; } = string.Empty;
+    public bool IsDefaultPublic { get; init; }
+    public bool IsPrivateBranch { get; init; }
+    public bool IsLocalCustom { get; init; }
+    public bool CanDelete => !IsDefaultPublic;
+    public string InstallPath { get; init; } = string.Empty;
+    public string BuildId { get; init; } = string.Empty;
+    public string BadgeText => IsDefaultPublic
+        ? CoreStrings.T("Default Public", "기본 공개")
+        : IsPrivateBranch
+            ? CoreStrings.T("Private", "비공개")
+            : IsLocalCustom
+                ? CoreStrings.T("Local", "로컬")
+                : CoreStrings.T("Steam", "Steam");
+    public string Label => string.IsNullOrWhiteSpace(BuildId)
+        ? $"{DisplayName} [{BadgeText}]"
+        : $"{DisplayName} [{BadgeText} · #{BuildId}]";
+    public string PathSummary => string.IsNullOrWhiteSpace(InstallPath)
+        ? CoreStrings.T("Uses configured Steam path", "설정된 기본 Steam 경로 사용")
+        : InstallPath;
+
+    public override string ToString() => Label;
+}
+
 public sealed partial class MainViewModel : ObservableObject
 {
     private const int TufPageSize = 20;
@@ -63,6 +91,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ITufMapProvider _tufMapProvider;
     private readonly MapService _mapService;
     private readonly InstanceService _instanceService;
+    private readonly GameVersionService _gameVersionService;
     private readonly BackupService _backupService;
     private readonly UpdateService _updateService;
     private readonly IGitHubReleaseProvider _releaseProvider;
@@ -171,8 +200,21 @@ public sealed partial class MainViewModel : ObservableObject
     private InstanceConfig? _selectedInstance;
     private string _instanceSearchQuery = string.Empty;
     private string _editInstanceName = string.Empty;
+    private GameVersionItemVm? _selectedInstanceGameVersion;
     private string _editInstanceLaunchArgs = string.Empty;
     private string _editInstanceNotes = string.Empty;
+
+    private bool _isVersionManagerModalOpen;
+    private SteamBranchInfo? _selectedSteamBranch;
+    private bool _isPrivateSteamBranch;
+    private string _privateBranchName = string.Empty;
+    private string _privateBetaCode = string.Empty;
+    private string _steamUsername = string.Empty;
+    private string _steamVersionDisplayName = string.Empty;
+    private string _localVersionFolderPath = string.Empty;
+    private string _localVersionName = string.Empty;
+    private bool _localVersionIsPrivate;
+    private bool _isDownloadingGameVersion;
 
     private string _modCatalogUrl = string.Empty;
     private string _tufApiBaseUrl = string.Empty;
@@ -197,6 +239,7 @@ public sealed partial class MainViewModel : ObservableObject
         ITufMapProvider tufMapProvider,
         MapService mapService,
         InstanceService instanceService,
+        GameVersionService gameVersionService,
         DevEnvironmentService _,
         BackupService backupService,
         UpdateService updateService,
@@ -215,6 +258,7 @@ public sealed partial class MainViewModel : ObservableObject
         _tufMapProvider = tufMapProvider;
         _mapService = mapService;
         _instanceService = instanceService;
+        _gameVersionService = gameVersionService;
         _backupService = backupService;
         _updateService = updateService;
         _releaseProvider = releaseProvider;
@@ -280,6 +324,13 @@ public sealed partial class MainViewModel : ObservableObject
         SwitchInstanceCommand = new RelayCommand(SwitchToSelectedInstance);
         LaunchInstanceCommand = new RelayCommand(LaunchSelectedInstance);
         QuickLaunchInstanceCommand = new RelayCommand(p => QuickLaunchInstance(p as InstanceConfig));
+        OpenVersionManagerModalCommand = new RelayCommand(OpenVersionManagerModal);
+        CloseVersionManagerModalCommand = new RelayCommand(() => IsVersionManagerModalOpen = false);
+        FetchSteamBranchesCommand = new AsyncRelayCommand(FetchSteamBranchesAsync);
+        DownloadSteamVersionCommand = new AsyncRelayCommand(DownloadSteamVersionAsync);
+        BrowseLocalVersionFolderCommand = new RelayCommand(BrowseLocalVersionFolder);
+        RegisterLocalVersionCommand = new RelayCommand(RegisterLocalVersion);
+        DeleteGameVersionCommand = new RelayCommand(p => DeleteGameVersion(p as GameVersionItemVm));
 
         SaveLauncherSettingsCommand = new RelayCommand(SaveLauncherSettings);
         ResetModsCommand = new RelayCommand(ResetMods);
@@ -769,13 +820,65 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    public string ActiveInstanceName =>
-        _allInstances.FirstOrDefault(i => i.Id.Equals(_settings.ActiveInstanceId, StringComparison.OrdinalIgnoreCase))?.Name
-        ?? CoreStrings.T("None", "선택 없음");
+    public string ActiveInstanceName
+    {
+        get
+        {
+            var active = _allInstances.FirstOrDefault(i => i.Id.Equals(_settings.ActiveInstanceId, StringComparison.OrdinalIgnoreCase));
+            if (active is null)
+                return CoreStrings.T("None", "선택 없음");
+
+            return string.IsNullOrWhiteSpace(active.GameVersionDisplay)
+                ? active.Name
+                : $"{active.Name} · {active.GameVersionDisplay}";
+        }
+    }
 
     public string EditInstanceName { get => _editInstanceName; set => SetProperty(ref _editInstanceName, value); }
+    public GameVersionItemVm? SelectedInstanceGameVersion
+    {
+        get => _selectedInstanceGameVersion;
+        set => SetProperty(ref _selectedInstanceGameVersion, value);
+    }
     public string EditInstanceLaunchArgs { get => _editInstanceLaunchArgs; set => SetProperty(ref _editInstanceLaunchArgs, value); }
     public string EditInstanceNotes { get => _editInstanceNotes; set => SetProperty(ref _editInstanceNotes, value); }
+
+    public ObservableCollection<GameVersionItemVm> AvailableGameVersions { get; } = [];
+    public ObservableCollection<SteamBranchInfo> SteamBranchOptions { get; } = [];
+
+    public bool IsVersionManagerModalOpen { get => _isVersionManagerModalOpen; set => SetProperty(ref _isVersionManagerModalOpen, value); }
+    public SteamBranchInfo? SelectedSteamBranch
+    {
+        get => _selectedSteamBranch;
+        set => SetProperty(ref _selectedSteamBranch, value);
+    }
+    public bool IsPrivateSteamBranch
+    {
+        get => _isPrivateSteamBranch;
+        set
+        {
+            if (SetProperty(ref _isPrivateSteamBranch, value))
+                RaisePropertyChanged(nameof(IsPublicSteamBranch));
+        }
+    }
+    public bool IsPublicSteamBranch => !IsPrivateSteamBranch;
+    public string PrivateBranchName { get => _privateBranchName; set => SetProperty(ref _privateBranchName, value); }
+    public string PrivateBetaCode { get => _privateBetaCode; set => SetProperty(ref _privateBetaCode, value); }
+    public string SteamUsername { get => _steamUsername; set => SetProperty(ref _steamUsername, value); }
+    public string SteamVersionDisplayName { get => _steamVersionDisplayName; set => SetProperty(ref _steamVersionDisplayName, value); }
+    public string LocalVersionFolderPath { get => _localVersionFolderPath; set => SetProperty(ref _localVersionFolderPath, value); }
+    public string LocalVersionName { get => _localVersionName; set => SetProperty(ref _localVersionName, value); }
+    public bool LocalVersionIsPrivate { get => _localVersionIsPrivate; set => SetProperty(ref _localVersionIsPrivate, value); }
+    public bool IsDownloadingGameVersion
+    {
+        get => _isDownloadingGameVersion;
+        set
+        {
+            if (SetProperty(ref _isDownloadingGameVersion, value))
+                RaisePropertyChanged(nameof(CanDownloadGameVersion));
+        }
+    }
+    public bool CanDownloadGameVersion => !IsDownloadingGameVersion;
 
     public string ModCatalogUrl { get => _modCatalogUrl; set => SetProperty(ref _modCatalogUrl, value); }
     public string TufApiBaseUrl { get => _tufApiBaseUrl; set => SetProperty(ref _tufApiBaseUrl, value); }
@@ -978,6 +1081,13 @@ public sealed partial class MainViewModel : ObservableObject
     public RelayCommand SwitchInstanceCommand { get; }
     public RelayCommand LaunchInstanceCommand { get; }
     public RelayCommand QuickLaunchInstanceCommand { get; }
+    public RelayCommand OpenVersionManagerModalCommand { get; }
+    public RelayCommand CloseVersionManagerModalCommand { get; }
+    public AsyncRelayCommand FetchSteamBranchesCommand { get; }
+    public AsyncRelayCommand DownloadSteamVersionCommand { get; }
+    public RelayCommand BrowseLocalVersionFolderCommand { get; }
+    public RelayCommand RegisterLocalVersionCommand { get; }
+    public RelayCommand DeleteGameVersionCommand { get; }
 
     public RelayCommand SaveLauncherSettingsCommand { get; }
     public RelayCommand ResetModsCommand { get; }
@@ -1062,6 +1172,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         IsGameRunning = _gameProcessService.IsGameRunning;
         ValidateCurrentGamePath();
+        RefreshGameVersions();
         RefreshLoaderStatus();
         RefreshInstalledMaps();
         RefreshInstances();
@@ -1098,6 +1209,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         RebuildSortOptions();
         ValidateCurrentGamePath();
+        RefreshGameVersions();
+        RefreshInstances();
         RefreshLoaderStatus();
         RaisePropertyChanged(nameof(ThemeToggleLabel));
         RaisePropertyChanged(nameof(ThemeSwitchButtonText));
@@ -1308,20 +1421,38 @@ public sealed partial class MainViewModel : ObservableObject
         NotifyStatus(CoreStrings.T("Saved game path.", "게임 경로를 저장했습니다"));
     }
 
+    private string GetActiveGamePath()
+    {
+        if (string.IsNullOrWhiteSpace(_settings.ActiveInstanceId))
+            return GamePath;
+
+        var active = _instanceService.LoadInstanceConfig(_settings.ActiveInstanceId);
+        var resolved = _gameVersionService.ResolveInstanceGamePath(active, GamePath);
+        return resolved.Success && !string.IsNullOrWhiteSpace(resolved.Data) ? resolved.Data : GamePath;
+    }
+
     private void LaunchGame()
     {
         ClearError();
-        var res = !string.IsNullOrWhiteSpace(_settings.ActiveInstanceId)
-            ? _instanceService.LaunchInstance(_settings.ActiveInstanceId, _settings.ActiveInstanceId, GamePath)
-            : _gameProcessService.LaunchGame(GamePath);
-
-        if (!res.Success)
+        if (!string.IsNullOrWhiteSpace(_settings.ActiveInstanceId))
         {
-            SetError(res.Message, res.ErrorDetail);
+            var active = _instanceService.LoadInstanceConfig(_settings.ActiveInstanceId);
+            var resolved = _gameVersionService.ResolveInstanceGamePath(active, GamePath);
+            if (!resolved.Success || string.IsNullOrWhiteSpace(resolved.Data))
+            {
+                SetError(resolved.Message, resolved.ErrorDetail);
+                return;
+            }
+
+            var res = _instanceService.LaunchInstance(_settings.ActiveInstanceId, _settings.ActiveInstanceId, resolved.Data, resolved.Data);
+            if (!res.Success) SetError(res.Message, res.ErrorDetail);
+            else NotifyStatus(res.Message);
             return;
         }
 
-        NotifyStatus(res.Message);
+        var fallbackRes = _gameProcessService.LaunchGame(GamePath);
+        if (!fallbackRes.Success) SetError(fallbackRes.Message, fallbackRes.ErrorDetail);
+        else NotifyStatus(fallbackRes.Message);
     }
 
     private async Task StopGameAsync()
@@ -1334,17 +1465,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void RefreshLoaderStatus()
     {
-        var status = _modLoaderService.GetStatus(GamePath);
+        var activePath = GetActiveGamePath();
+        var status = _modLoaderService.GetStatus(activePath);
         ModLoaderState = status.State;
         ModLoaderStatusText = status.Message;
-        IsBridgeModInstalled = _modService.IsBridgeModInstalled(GamePath);
+        IsBridgeModInstalled = _modService.IsBridgeModInstalled(activePath);
     }
 
     private void InstallBridgeMod()
     {
         ClearError();
         var bridgeDir = Path.Combine(AppContext.BaseDirectory, "Resources", "BridgeMod");
-        var res = _modService.InstallBridgeMod(GamePath, bridgeDir, IsGameRunning);
+        var res = _modService.InstallBridgeMod(GetActiveGamePath(), bridgeDir, IsGameRunning);
         if (!res.Success || res.Data is null)
         {
             SetError(res.Message, res.ErrorDetail);
@@ -1366,7 +1498,7 @@ public sealed partial class MainViewModel : ObservableObject
         var progress = CreateProgressReporter();
         try
         {
-            var res = await _modLoaderService.InstallOrUpdateAsync(GamePath, isUpdate, IsGameRunning, null, progress);
+            var res = await _modLoaderService.InstallOrUpdateAsync(GetActiveGamePath(), isUpdate, IsGameRunning, null, progress);
             RefreshLoaderStatus();
             if (!res.Success)
             {
@@ -1391,7 +1523,7 @@ public sealed partial class MainViewModel : ObservableObject
             () =>
             {
                 ClearError();
-                var res = _modLoaderService.Uninstall(GamePath, IsGameRunning);
+                var res = _modLoaderService.Uninstall(GetActiveGamePath(), IsGameRunning);
                 RefreshLoaderStatus();
                 if (!res.Success) SetError(res.Message, res.ErrorDetail);
                 else NotifyStatus(res.Message);
@@ -1459,9 +1591,10 @@ public sealed partial class MainViewModel : ObservableObject
     private void RefreshInstalledModsList()
     {
         _allInstalledMods = [];
-        if (IsGamePathValid)
+        var activePath = GetActiveGamePath();
+        if (_gamePathService.ValidateGamePath(activePath).IsValid)
         {
-            var res = _modService.GetInstalledMods(GamePath, _allCatalogMods);
+            var res = _modService.GetInstalledMods(activePath, _allCatalogMods);
             if (res.Success && res.Data is not null)
                 _allInstalledMods = res.Data.ToList();
         }
@@ -1566,7 +1699,7 @@ public sealed partial class MainViewModel : ObservableObject
         var progress = CreateProgressReporter();
         try
         {
-            var res = await _modService.InstallModAsync(GamePath, item, IsGameRunning, progress);
+            var res = await _modService.InstallModAsync(GetActiveGamePath(), item, IsGameRunning, progress);
             if (!res.Success || res.Data is null)
             {
                 SetError(res.Message, res.ErrorDetail);
@@ -1604,7 +1737,7 @@ public sealed partial class MainViewModel : ObservableObject
         var progress = CreateProgressReporter();
         try
         {
-            var res = await _modService.InstallFromZipAsync(GamePath, dialog.FileName, IsGameRunning, progress);
+            var res = await _modService.InstallFromZipAsync(GetActiveGamePath(), dialog.FileName, IsGameRunning, progress);
             if (!res.Success || res.Data is null)
             {
                 SetError(res.Message, res.ErrorDetail);
@@ -1640,7 +1773,7 @@ public sealed partial class MainViewModel : ObservableObject
         var progress = CreateProgressReporter();
         try
         {
-            var res = await _modService.UpdateModAsync(GamePath, mod.CatalogEntry, IsGameRunning, progress);
+            var res = await _modService.UpdateModAsync(GetActiveGamePath(), mod.CatalogEntry, IsGameRunning, progress);
             if (!res.Success)
             {
                 SetError(res.Message, res.ErrorDetail);
@@ -1661,7 +1794,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (mod is null) return;
         ClearError();
         var newState = !mod.IsEnabled;
-        var res = _modService.SetModEnabled(GamePath, mod.Id, newState, IsGameRunning);
+        var res = _modService.SetModEnabled(GetActiveGamePath(), mod.Id, newState, IsGameRunning);
         if (!res.Success)
         {
             SetError(res.Message, res.ErrorDetail);
@@ -1696,7 +1829,7 @@ public sealed partial class MainViewModel : ObservableObject
             () =>
             {
                 ClearError();
-                var res = _modService.DeleteMod(GamePath, mod.Id, IsGameRunning);
+                var res = _modService.DeleteMod(GetActiveGamePath(), mod.Id, IsGameRunning);
                 if (!res.Success)
                 {
                     SetError(res.Message, res.ErrorDetail);
@@ -2013,7 +2146,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         ClearError();
 
-        var pathCheck = _gamePathService.ValidateGamePath(GamePath);
+        var activeGamePath = GetActiveGamePath();
+        var pathCheck = _gamePathService.ValidateGamePath(activeGamePath);
         if (!pathCheck.IsValid)
         {
             SetError(pathCheck.Message);
@@ -2080,10 +2214,10 @@ public sealed partial class MainViewModel : ObservableObject
             if (!wasRunning)
             {
                 var bridgeDir = Path.Combine(AppContext.BaseDirectory, "Resources", "BridgeMod");
-                _ = _modService.InstallBridgeMod(GamePath, bridgeDir, isGameRunning: false);
+                _ = _modService.InstallBridgeMod(activeGamePath, bridgeDir, isGameRunning: false);
             }
 
-            var res = _mapService.LaunchMap(map.Id, GamePath, MapLaunchArgsTemplate, chosenRelativePath, IsBridgeModInstalled);
+            var res = _mapService.LaunchMap(map.Id, activeGamePath, MapLaunchArgsTemplate, chosenRelativePath, IsBridgeModInstalled);
             if (!res.Success || res.Data is null)
             {
                 SetError(res.Message, res.ErrorDetail, showInstallBridgeAction: !IsBridgeModInstalled);
@@ -2140,10 +2274,204 @@ public sealed partial class MainViewModel : ObservableObject
             });
     }
 
+    private void RefreshGameVersions(string? preferVersionId = null)
+    {
+        var keepId = preferVersionId ?? SelectedInstanceGameVersion?.Id ?? SelectedInstance?.GameVersionId ?? GameVersionIds.DefaultPublic;
+        var versions = _gameVersionService.GetAvailableVersions(GamePath);
+
+        AvailableGameVersions.Clear();
+        foreach (var v in versions)
+        {
+            AvailableGameVersions.Add(new GameVersionItemVm
+            {
+                Id = v.Id,
+                DisplayName = v.DisplayName,
+                BranchName = v.BranchName,
+                IsDefaultPublic = v.IsDefaultPublic,
+                IsPrivateBranch = v.IsPrivateBranch,
+                IsLocalCustom = v.IsLocalCustom,
+                InstallPath = v.InstallPath,
+                BuildId = v.BuildId
+            });
+        }
+
+        SelectedInstanceGameVersion = AvailableGameVersions.FirstOrDefault(v => v.Id.Equals(keepId, StringComparison.OrdinalIgnoreCase))
+            ?? AvailableGameVersions.FirstOrDefault();
+
+        if (SteamBranchOptions.Count == 0)
+        {
+            foreach (var b in GameVersionService.GetDefaultPublicBranches())
+                SteamBranchOptions.Add(b);
+            SelectedSteamBranch = SteamBranchOptions.FirstOrDefault();
+        }
+    }
+
+    private void OpenVersionManagerModal()
+    {
+        ClearError();
+        RefreshGameVersions();
+        IsVersionManagerModalOpen = true;
+    }
+
+    private async Task FetchSteamBranchesAsync()
+    {
+        if (IsDownloadingGameVersion)
+            return;
+
+        ClearError();
+        IsDownloadingGameVersion = true;
+        var progress = CreateProgressReporter();
+        try
+        {
+            var res = await _gameVersionService.QueryPublicBranchesAsync(progress);
+            if (!res.Success || res.Data is null)
+            {
+                SetError(res.Message, res.ErrorDetail);
+                return;
+            }
+
+            var currentBranch = SelectedSteamBranch?.Name;
+            SteamBranchOptions.Clear();
+            foreach (var b in res.Data)
+                SteamBranchOptions.Add(b);
+
+            SelectedSteamBranch = SteamBranchOptions.FirstOrDefault(b => b.Name.Equals(currentBranch, StringComparison.OrdinalIgnoreCase))
+                ?? SteamBranchOptions.FirstOrDefault();
+            NotifyStatus(res.Message);
+        }
+        finally
+        {
+            IsProgressVisible = false;
+            IsDownloadingGameVersion = false;
+        }
+    }
+
+    private async Task DownloadSteamVersionAsync()
+    {
+        if (IsDownloadingGameVersion)
+            return;
+
+        ClearError();
+        var branch = IsPrivateSteamBranch
+            ? PrivateBranchName.Trim()
+            : (SelectedSteamBranch?.Name ?? "public");
+        var betaCode = IsPrivateSteamBranch ? PrivateBetaCode.Trim() : null;
+
+        IsDownloadingGameVersion = true;
+        var progress = CreateProgressReporter();
+        try
+        {
+            var res = await _gameVersionService.DownloadSteamBranchAsync(
+                branch,
+                SteamUsername,
+                betaCode,
+                IsPrivateSteamBranch,
+                SteamVersionDisplayName,
+                progress);
+
+            if (!res.Success || res.Data is null)
+            {
+                SetError(res.Message, res.ErrorDetail);
+                return;
+            }
+
+            PrivateBetaCode = string.Empty;
+            SteamVersionDisplayName = string.Empty;
+            RefreshGameVersions(res.Data.Id);
+            RefreshInstances();
+            NotifyStatus(res.Message);
+        }
+        finally
+        {
+            IsProgressVisible = false;
+            IsDownloadingGameVersion = false;
+        }
+    }
+
+    private void BrowseLocalVersionFolder()
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = CoreStrings.T("Select ADOFAI Game Version Folder", "불러올 얼불춤 게임 버전 폴더 선택")
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            LocalVersionFolderPath = dialog.FolderName;
+            if (string.IsNullOrWhiteSpace(LocalVersionName))
+                LocalVersionName = Path.GetFileName(dialog.FolderName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        }
+    }
+
+    private void RegisterLocalVersion()
+    {
+        ClearError();
+        var res = _gameVersionService.RegisterLocalVersion(
+            LocalVersionFolderPath,
+            LocalVersionName,
+            branchName: LocalVersionIsPrivate ? "private-local" : "local",
+            isPrivate: LocalVersionIsPrivate);
+
+        if (!res.Success || res.Data is null)
+        {
+            SetError(res.Message, res.ErrorDetail);
+            return;
+        }
+
+        LocalVersionFolderPath = string.Empty;
+        LocalVersionName = string.Empty;
+        LocalVersionIsPrivate = false;
+        RefreshGameVersions(res.Data.Id);
+        RefreshInstances();
+        NotifyStatus(res.Message);
+    }
+
+    private void DeleteGameVersion(GameVersionItemVm? version)
+    {
+        if (version is null || version.IsDefaultPublic)
+            return;
+
+        var title = Loc.Get("ConfirmDeleteVersionTitle");
+        var body = version.IsLocalCustom
+            ? Loc.Format("ConfirmUnlinkVersionBody", version.DisplayName)
+            : Loc.Format("ConfirmDeleteVersionBody", version.DisplayName);
+
+        OpenConfirmModal(
+            title,
+            body,
+            Loc.Get("BtnDelete"),
+            () =>
+            {
+                ClearError();
+                var res = _gameVersionService.DeleteVersion(version.Id, IsGameRunning);
+                if (!res.Success)
+                {
+                    SetError(res.Message, res.ErrorDetail);
+                    return;
+                }
+
+                _instanceService.ResetVersionOnInstances(version.Id);
+                RefreshGameVersions(GameVersionIds.DefaultPublic);
+                RefreshInstances();
+                RefreshLoaderStatus();
+                RefreshInstalledModsList();
+                NotifyStatus(res.Message);
+            });
+    }
+
     private void RefreshInstances()
     {
         var previousSelectedId = SelectedInstance?.Id ?? _settings.ActiveInstanceId;
+        var versionNames = AvailableGameVersions.ToDictionary(v => v.Id, v => v.DisplayName, StringComparer.OrdinalIgnoreCase);
+        var defaultLabel = versionNames.GetValueOrDefault(GameVersionIds.DefaultPublic)
+            ?? CoreStrings.T("Default (Public)", "기본 공개 버전 (public)");
+
         _allInstances = _instanceService.GetAllInstances().ToList();
+        foreach (var inst in _allInstances)
+        {
+            var vid = string.IsNullOrWhiteSpace(inst.GameVersionId) ? GameVersionIds.DefaultPublic : inst.GameVersionId;
+            inst.GameVersionDisplay = versionNames.GetValueOrDefault(vid) ?? defaultLabel;
+        }
 
         RecentInstances.Clear();
         foreach (var inst in _allInstances.Take(3))
@@ -2185,6 +2513,9 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         EditInstanceName = instance.Name;
+        var versionId = string.IsNullOrWhiteSpace(instance.GameVersionId) ? GameVersionIds.DefaultPublic : instance.GameVersionId;
+        SelectedInstanceGameVersion = AvailableGameVersions.FirstOrDefault(v => v.Id.Equals(versionId, StringComparison.OrdinalIgnoreCase))
+            ?? AvailableGameVersions.FirstOrDefault();
         EditInstanceLaunchArgs = instance.LaunchArguments;
         EditInstanceNotes = instance.Notes;
 
@@ -2302,6 +2633,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Id = SelectedInstance.Id,
             Name = EditInstanceName.Trim(),
+            GameVersionId = SelectedInstanceGameVersion?.Id ?? GameVersionIds.DefaultPublic,
             LaunchArguments = EditInstanceLaunchArgs.Trim(),
             Notes = EditInstanceNotes.Trim(),
             Mods = SelectedInstanceMods
@@ -2323,6 +2655,11 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         RefreshInstances();
+        if (string.Equals(_settings.ActiveInstanceId, updated.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            RefreshLoaderStatus();
+            RefreshInstalledModsList();
+        }
         NotifyStatus(res.Message);
     }
 
@@ -2331,7 +2668,15 @@ public sealed partial class MainViewModel : ObservableObject
         if (SelectedInstance is null) return;
         ClearError();
 
-        var res = _instanceService.SwitchInstance(SelectedInstance.Id, _settings.ActiveInstanceId, GamePath, IsGameRunning);
+        var resolvedTarget = _gameVersionService.ResolveInstanceGamePath(SelectedInstance, GamePath);
+        if (!resolvedTarget.Success || string.IsNullOrWhiteSpace(resolvedTarget.Data))
+        {
+            SetError(resolvedTarget.Message, resolvedTarget.ErrorDetail);
+            return;
+        }
+
+        var currentActivePath = GetActiveGamePath();
+        var res = _instanceService.SwitchInstance(SelectedInstance.Id, _settings.ActiveInstanceId, resolvedTarget.Data, IsGameRunning, currentActivePath);
         if (!res.Success)
         {
             SetError(res.Message, res.ErrorDetail);
@@ -2342,6 +2687,7 @@ public sealed partial class MainViewModel : ObservableObject
         _settingsService.Save(_settings);
         RaisePropertyChanged(nameof(ActiveInstanceName));
         RaisePropertyChanged(nameof(ActiveInstanceDisplay));
+        RefreshLoaderStatus();
         RefreshInstalledModsList();
         NotifyStatus(res.Message);
     }
@@ -2357,7 +2703,15 @@ public sealed partial class MainViewModel : ObservableObject
         if (target is null) return;
         ClearError();
 
-        var res = _instanceService.LaunchInstance(target.Id, _settings.ActiveInstanceId, GamePath);
+        var resolvedTarget = _gameVersionService.ResolveInstanceGamePath(target, GamePath);
+        if (!resolvedTarget.Success || string.IsNullOrWhiteSpace(resolvedTarget.Data))
+        {
+            SetError(resolvedTarget.Message, resolvedTarget.ErrorDetail);
+            return;
+        }
+
+        var currentActivePath = GetActiveGamePath();
+        var res = _instanceService.LaunchInstance(target.Id, _settings.ActiveInstanceId, resolvedTarget.Data, currentActivePath);
         if (!res.Success)
         {
             SetError(res.Message, res.ErrorDetail);
@@ -2368,6 +2722,7 @@ public sealed partial class MainViewModel : ObservableObject
         _settingsService.Save(_settings);
         RaisePropertyChanged(nameof(ActiveInstanceName));
         RaisePropertyChanged(nameof(ActiveInstanceDisplay));
+        RefreshLoaderStatus();
         RefreshInstalledModsList();
         NotifyStatus(res.Message);
     }
@@ -2394,7 +2749,7 @@ public sealed partial class MainViewModel : ObservableObject
             () =>
             {
                 ClearError();
-                var res = _modService.ResetAllMods(GamePath, IsGameRunning);
+                var res = _modService.ResetAllMods(GetActiveGamePath(), IsGameRunning);
                 if (!res.Success)
                 {
                     SetError(res.Message, res.ErrorDetail);

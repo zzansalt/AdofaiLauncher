@@ -84,5 +84,100 @@ public sealed class InstanceServiceTests
         AdofaiLauncher.Core.Localization.CoreStrings.CurrentLanguage = "en";
         var def = instanceService.EnsureDefaultInstance();
         Assert.Equal("Default Instance", def.Name);
+        Assert.Equal(GameVersionIds.DefaultPublic, def.GameVersionId);
+    }
+
+    [Fact]
+    public async Task GameVersionService_ParsesSteamBranches_RegistersLocalVersions_AndResolvesPerInstancePaths()
+    {
+        using var ws = new TestWorkspace();
+        using var http = new HttpClient();
+        var pathService = new GamePathService(ws.Logger);
+        var processService = new GameProcessService(pathService, ws.Logger);
+        var modService = new ModService(pathService, ws.Paths, http, ws.Logger);
+        var instanceService = new InstanceService(ws.Paths, pathService, processService, modService, ws.Logger);
+        var versionService = new GameVersionService(ws.Paths, pathService, http, ws.Logger);
+
+        // 1. Parse Valve VDF app_info_print output with public + private branches.
+        const string sampleAppInfo = """
+        "977950"
+        {
+            "depots"
+            {
+                "branches"
+                {
+                    "public"
+                    {
+                        "buildid"		"16000001"
+                        "timeupdated"		"1730000000"
+                    }
+                    "beta"
+                    {
+                        "buildid"		"16000099"
+                        "description"		"Public beta branch"
+                    }
+                    "older-2.9.8"
+                    {
+                        "buildid"		"14000100"
+                        "description"		"Legacy 2.9.8"
+                    }
+                    "internal-qa"
+                    {
+                        "buildid"		"16000200"
+                        "pwdrequired"		"1"
+                        "description"		"Private QA"
+                    }
+                }
+            }
+        }
+        """;
+
+        var parsedBranches = GameVersionService.ParseSteamBranchesFromAppInfo(sampleAppInfo);
+        Assert.Equal(4, parsedBranches.Count);
+        Assert.Equal("public", parsedBranches[0].Name);
+        Assert.Equal("16000001", parsedBranches[0].BuildId);
+        Assert.Contains(parsedBranches, b => b.Name == "internal-qa" && b.PasswordRequired);
+
+        // 2. Default instance uses DefaultPublic and resolves to main GamePath.
+        var defaultInst = instanceService.EnsureDefaultInstance();
+        var defaultResolved = versionService.ResolveInstanceGamePath(defaultInst, ws.FakeGameDir);
+        Assert.True(defaultResolved.Success);
+        Assert.Equal(ws.FakeGameDir, defaultResolved.Data);
+
+        // 3. Register a local private game version folder and assign it to a cloned instance.
+        var localAltGameDir = Path.Combine(ws.Root, "ADOFAI-Private-r120");
+        var localAltDataDir = Path.Combine(localAltGameDir, "A Dance of Fire and Ice_Data");
+        Directory.CreateDirectory(localAltDataDir);
+        File.WriteAllText(Path.Combine(localAltGameDir, "A Dance of Fire and Ice.exe"), "ALT_EXE");
+
+        var reg = versionService.RegisterLocalVersion(localAltGameDir, "r120 Private", "private-r120", isPrivate: true);
+        Assert.True(reg.Success);
+        Assert.True(reg.Data!.IsPrivateBranch);
+        Assert.True(reg.Data.IsLocalCustom);
+
+        defaultInst.GameVersionId = reg.Data.Id;
+        Assert.True(instanceService.SaveInstanceConfig(defaultInst).Success);
+
+        var cloned = instanceService.CloneInstance(defaultInst.Id, "Cloned Private");
+        Assert.True(cloned.Success);
+        Assert.Equal(reg.Data.Id, cloned.Data!.GameVersionId);
+
+        var altResolved = versionService.ResolveInstanceGamePath(cloned.Data, ws.FakeGameDir);
+        Assert.True(altResolved.Success);
+        Assert.Equal(Path.GetFullPath(localAltGameDir), altResolved.Data);
+
+        // 4. Reject missing private beta code & invalid branch name before running SteamCMD.
+        var missingCode = await versionService.DownloadSteamBranchAsync("secret-branch", "tester", betaPassword: "", isPrivateBranch: true);
+        Assert.False(missingCode.Success);
+        var badBranch = await versionService.DownloadSteamBranchAsync("bad branch;rm", "tester");
+        Assert.False(badBranch.Success);
+
+        // 5. Unlinking local version preserves external folder on disk and resets instances to DefaultPublic.
+        Assert.False(versionService.DeleteVersion(GameVersionIds.DefaultPublic, isGameRunning: false).Success);
+        Assert.True(versionService.DeleteVersion(reg.Data.Id, isGameRunning: false).Success);
+        Assert.True(Directory.Exists(localAltGameDir));
+
+        instanceService.ResetVersionOnInstances(reg.Data.Id);
+        Assert.Equal(GameVersionIds.DefaultPublic, instanceService.LoadInstanceConfig(cloned.Data.Id)!.GameVersionId);
     }
 }

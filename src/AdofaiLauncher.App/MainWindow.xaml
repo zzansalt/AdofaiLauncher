@@ -29,32 +29,36 @@
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
-    <Border x:Name="RootBorder" BorderBrush="{DynamicResource BorderStrong}" BorderThickness="1">
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="224" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+    <Grid x:Name="RootGrid">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SidebarColumn" Width="224" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-            <!-- ==================== LEFT DARK SIDEBAR ==================== -->
-            <Border Grid.Column="0" Background="{StaticResource SidebarBg}">
-                <DockPanel Margin="14,18,14,16">
-                    <!-- Brand Header -->
-                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,4,24">
-                        <Border Width="36" Height="36" CornerRadius="10" Background="#252E42" Padding="5" Margin="0,0,12,0" VerticalAlignment="Center">
-                            <Viewbox Stretch="Uniform">
-                                <Canvas Width="256" Height="256">
-                                    <Path Fill="#F8FAFC" Data="M 119.8 32.2 A 10 10 0 0 1 133.94 32.2 L 222.67 120.93 A 10 10 0 0 1 222.67 135.07 L 133.94 223.8 A 10 10 0 0 1 119.8 223.8 L 80.2 184.2 A 10 10 0 0 1 80.2 170.06 L 115.19 135.07 A 10 10 0 0 0 115.19 120.93 L 80.2 85.94 A 10 10 0 0 1 80.2 71.8 Z" />
-                                    <Ellipse Width="48" Height="48" Fill="#3B82F6" Canvas.Left="152" Canvas.Top="104" />
-                                    <Ellipse Width="56" Height="56" Fill="#EF4444" Canvas.Left="30" Canvas.Top="100" />
-                                </Canvas>
-                            </Viewbox>
-                        </Border>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="AdofaiLauncher" Foreground="White" FontSize="15.5" FontWeight="SemiBold" />
-                            <TextBlock Text="{DynamicResource AppSubtitle}" Foreground="{StaticResource SidebarMuted}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
+        <!-- ==================== LEFT DARK SIDEBAR ==================== -->
+        <Border x:Name="SidebarBorder" Grid.Column="0" Background="{StaticResource SidebarBg}"
+                BorderBrush="{StaticResource SidebarBorder}" BorderThickness="1,1,0,1">
+            <DockPanel Margin="14,18,14,16">
+                <!-- Brand Header -->
+                <Grid DockPanel.Dock="Top" Margin="4,0,4,24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="36" Height="36" CornerRadius="10" Background="#252E42" Padding="5" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <Viewbox Stretch="Uniform">
+                            <Canvas Width="256" Height="256">
+                                <Path Fill="#F8FAFC" Data="M 119.8 32.2 A 10 10 0 0 1 133.94 32.2 L 222.67 120.93 A 10 10 0 0 1 222.67 135.07 L 133.94 223.8 A 10 10 0 0 1 119.8 223.8 L 80.2 184.2 A 10 10 0 0 1 80.2 170.06 L 115.19 135.07 A 10 10 0 0 0 115.19 120.93 L 80.2 85.94 A 10 10 0 0 1 80.2 71.8 Z" />
+                                <Ellipse Width="48" Height="48" Fill="#3B82F6" Canvas.Left="152" Canvas.Top="104" />
+                                <Ellipse Width="56" Height="56" Fill="#EF4444" Canvas.Left="30" Canvas.Top="100" />
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="AdofaiLauncher" Foreground="White" FontSize="15.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{DynamicResource AppSubtitle}" Foreground="{StaticResource SidebarMuted}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
+                </Grid>
 
                     <!-- Bottom Version & High-Contrast Theme Toggle -->
                     <Grid DockPanel.Dock="Bottom" Margin="4,8,4,0">
@@ -153,7 +157,9 @@
             </Border>
 
             <!-- ==================== RIGHT CONTENT SHELL ==================== -->
-            <Grid Grid.Column="1" Background="{DynamicResource CanvasBg}">
+            <Border x:Name="ContentShellBorder" Grid.Column="1" Background="{DynamicResource CanvasBg}"
+                    BorderBrush="{DynamicResource BorderStrong}" BorderThickness="0,1,1,1">
+                <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="44" />
                     <RowDefinition Height="Auto" />
@@ -1721,7 +1727,8 @@
                         </Border>
                     </StackPanel>
                 </Grid>
-            </Grid>
+                </Grid>
+            </Border>
 
             <!-- Full-Window In-App Game Version Manager Modal Overlay -->
             <Grid Grid.ColumnSpan="2" Visibility="{Binding IsVersionManagerModalOpen, Converter={StaticResource BoolToVis}}">
@@ -2092,5 +2099,4 @@
                 </Border>
             </Grid>
         </Grid>
-    </Border>
 </Window>

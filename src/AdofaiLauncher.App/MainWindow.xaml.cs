@@ -176,8 +176,26 @@ public partial class MainWindow : Window
 
     private void Window_StateChanged(object sender, EventArgs e)
     {
-        RootBorder.Padding = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0);
-        RootBorder.BorderThickness = WindowState == WindowState.Maximized ? new Thickness(0) : new Thickness(1);
-        MaxRestoreBtn.Content = WindowState == WindowState.Maximized ? "❐" : "□";
+        var isMaximized = WindowState == WindowState.Maximized;
+        if (isMaximized)
+        {
+            var insetX = SystemParameters.WindowResizeBorderThickness.Left + SystemParameters.FixedFrameVerticalBorderWidth;
+            var insetY = SystemParameters.WindowResizeBorderThickness.Top + SystemParameters.FixedFrameHorizontalBorderHeight;
+            SidebarColumn.Width = new GridLength(224 + insetX);
+            SidebarBorder.Padding = new Thickness(insetX, insetY, 0, insetY);
+            SidebarBorder.BorderThickness = new Thickness(0);
+            ContentShellBorder.Padding = new Thickness(0, insetY, insetX, insetY);
+            ContentShellBorder.BorderThickness = new Thickness(0);
+        }
+        else
+        {
+            SidebarColumn.Width = new GridLength(224);
+            SidebarBorder.Padding = new Thickness(0);
+            SidebarBorder.BorderThickness = new Thickness(1, 1, 0, 1);
+            ContentShellBorder.Padding = new Thickness(0);
+            ContentShellBorder.BorderThickness = new Thickness(0, 1, 1, 1);
+        }
+
+        MaxRestoreBtn.Content = isMaximized ? "❐" : "□";
     }
 }

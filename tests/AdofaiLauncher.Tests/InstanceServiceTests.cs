@@ -139,6 +139,13 @@ public sealed class InstanceServiceTests
         Assert.Equal("public (build 16000001)", parsedBranches[0].ToString());
         Assert.Contains(parsedBranches, b => b.Name == "internal-qa" && b.PasswordRequired);
 
+        // Verify AWC 2027 tournament preset is included in defaults and preserved when merging fetched branches.
+        Assert.Contains(GameVersionService.GetDefaultPublicBranches(),
+            b => b.Name == "awc2027" && b.PresetBetaPassword == "towardthetower" && b.PasswordRequired);
+        var mergedBranches = GameVersionService.MergePresetBranches(parsedBranches);
+        Assert.Contains(mergedBranches,
+            b => b.Name == "awc2027" && b.PresetBetaPassword == "towardthetower");
+
         // Verify loginusers.vdf and SteamCMD config.vdf account name detection.
         var fakeLoginUsers = Path.Combine(ws.Root, "loginusers.vdf");
         File.WriteAllText(fakeLoginUsers, """

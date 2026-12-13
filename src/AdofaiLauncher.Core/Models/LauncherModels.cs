@@ -316,7 +316,8 @@ public sealed record SteamBranchInfo(
     string Name,
     string BuildId,
     string Description,
-    bool PasswordRequired)
+    bool PasswordRequired,
+    string? PresetBetaPassword = null)
 {
     public string DisplayLabel => string.IsNullOrWhiteSpace(Description)
         ? (string.IsNullOrWhiteSpace(BuildId) ? Name : $"{Name} (build {BuildId})")

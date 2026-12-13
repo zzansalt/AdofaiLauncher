@@ -28,13 +28,43 @@ public sealed partial class GameVersionService
         _logger = logger;
     }
 
+    public static IReadOnlyList<SteamBranchInfo> GetPresetTournamentBranches() =>
+    [
+        new("awc2027", string.Empty, CoreStrings.T("AWC 2027 Tournament", "AWC 2027 대회용"), true, "towardthetower")
+    ];
+
     public static IReadOnlyList<SteamBranchInfo> GetDefaultPublicBranches() =>
     [
         new("public", string.Empty, CoreStrings.T("Default public release", "기본 공개 버전"), false),
         new("beta", string.Empty, CoreStrings.T("Public beta testing branch", "공개 베타 테스트 브랜치"), false),
         new("older", string.Empty, CoreStrings.T("Previous stable version", "이전 안정 버전"), false),
-        new("older-2.9.8", string.Empty, CoreStrings.T("Legacy v2.9.8 compatibility branch", "구버전 2.9.8 호환 브랜치"), false)
+        new("older-2.9.8", string.Empty, CoreStrings.T("Legacy v2.9.8 compatibility branch", "구버전 2.9.8 호환 브랜치"), false),
+        ..GetPresetTournamentBranches()
     ];
+
+    public static IReadOnlyList<SteamBranchInfo> MergePresetBranches(IReadOnlyList<SteamBranchInfo> fetched)
+    {
+        var merged = fetched.ToList();
+        foreach (var preset in GetPresetTournamentBranches())
+        {
+            var idx = merged.FindIndex(b => b.Name.Equals(preset.Name, StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0)
+            {
+                var live = merged[idx];
+                merged[idx] = live with
+                {
+                    Description = string.IsNullOrWhiteSpace(live.Description) ? preset.Description : live.Description,
+                    PresetBetaPassword = preset.PresetBetaPassword
+                };
+            }
+            else
+            {
+                merged.Add(preset);
+            }
+        }
+
+        return merged;
+    }
 
     public GameVersionsDocument LoadDocument() =>
         JsonStore.LoadOrDefault(
@@ -261,14 +291,16 @@ public sealed partial class GameVersionService
             var output = await stdoutTask;
             _ = await stderrTask;
 
-            var branches = ParseSteamBranchesFromAppInfo(output);
-            if (branches.Count == 0)
+            var parsed = ParseSteamBranchesFromAppInfo(output);
+            if (parsed.Count == 0)
             {
                 var fallback = GetDefaultPublicBranches();
                 return OperationResult<IReadOnlyList<SteamBranchInfo>>.Ok(
                     fallback,
                     CoreStrings.T("Loaded default ADOFAI branch list.", "기본 ADOFAI 브랜치 목록을 불러왔습니다."));
             }
+
+            var branches = MergePresetBranches(parsed);
 
             _logger.Info("Versions", CoreStrings.T($"Fetched {branches.Count} Steam branches for AppID {AdofaiSteamAppId}.", $"Steam에서 ADOFAI 브랜치 {branches.Count}개를 조회했습니다."));
             return OperationResult<IReadOnlyList<SteamBranchInfo>>.Ok(
@@ -327,13 +359,23 @@ public sealed partial class GameVersionService
         }
         else if (isPrivateBranch)
         {
-            // Discover password-protected branch names from Steam app info so users only need the beta access code.
-            var branchQuery = await QueryPublicBranchesAsync(progress, cancellationToken);
-            if (branchQuery.Success && branchQuery.Data is not null)
+            var presetMatch = GetPresetTournamentBranches().FirstOrDefault(p =>
+                !string.IsNullOrWhiteSpace(p.PresetBetaPassword) &&
+                p.PresetBetaPassword.Equals(trimmedPassword, StringComparison.Ordinal));
+            if (presetMatch is not null)
             {
-                candidateBranches.AddRange(branchQuery.Data
-                    .Where(b => b.PasswordRequired && !string.IsNullOrWhiteSpace(b.Name) && SafeBranchNameRegex().IsMatch(b.Name))
-                    .Select(b => b.Name));
+                candidateBranches.Add(presetMatch.Name);
+            }
+            else
+            {
+                // Discover password-protected branch names from Steam app info so users only need the beta access code.
+                var branchQuery = await QueryPublicBranchesAsync(progress, cancellationToken);
+                if (branchQuery.Success && branchQuery.Data is not null)
+                {
+                    candidateBranches.AddRange(branchQuery.Data
+                        .Where(b => b.PasswordRequired && !string.IsNullOrWhiteSpace(b.Name) && SafeBranchNameRegex().IsMatch(b.Name))
+                        .Select(b => b.Name));
+                }
             }
 
             if (candidateBranches.Count == 0)

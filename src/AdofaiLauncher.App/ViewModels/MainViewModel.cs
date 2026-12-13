@@ -2336,13 +2336,15 @@ public sealed partial class MainViewModel : ObservableObject
                 return;
             }
 
-            var publicBranches = res.Data.Where(b => !b.PasswordRequired).ToList();
-            if (publicBranches.Count == 0)
-                publicBranches = res.Data.ToList();
+            var selectableBranches = res.Data
+                .Where(b => !b.PasswordRequired || !string.IsNullOrWhiteSpace(b.PresetBetaPassword))
+                .ToList();
+            if (selectableBranches.Count == 0)
+                selectableBranches = res.Data.ToList();
 
             var currentBranch = SelectedSteamBranch?.Name;
             SteamBranchOptions.Clear();
-            foreach (var b in publicBranches)
+            foreach (var b in selectableBranches)
                 SteamBranchOptions.Add(b);
 
             SelectedSteamBranch = SteamBranchOptions.FirstOrDefault(b => b.Name.Equals(currentBranch, StringComparison.OrdinalIgnoreCase))
@@ -2362,10 +2364,12 @@ public sealed partial class MainViewModel : ObservableObject
             return;
 
         ClearError();
+        var selectedPresetPassword = !IsPrivateSteamBranch ? SelectedSteamBranch?.PresetBetaPassword : null;
+        var effectivePrivate = IsPrivateSteamBranch || !string.IsNullOrWhiteSpace(selectedPresetPassword);
         var branch = IsPrivateSteamBranch
             ? (string.IsNullOrWhiteSpace(PrivateBranchName) ? null : PrivateBranchName.Trim())
             : (SelectedSteamBranch?.Name ?? "public");
-        var betaCode = IsPrivateSteamBranch ? PrivateBetaCode.Trim() : null;
+        var betaCode = IsPrivateSteamBranch ? PrivateBetaCode.Trim() : selectedPresetPassword;
 
         IsDownloadingGameVersion = true;
         var progress = CreateProgressReporter();
@@ -2375,7 +2379,7 @@ public sealed partial class MainViewModel : ObservableObject
                 branch,
                 SteamUsername,
                 betaCode,
-                IsPrivateSteamBranch,
+                effectivePrivate,
                 SteamVersionDisplayName,
                 progress);
 

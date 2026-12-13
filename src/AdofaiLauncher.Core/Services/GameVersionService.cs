@@ -107,12 +107,88 @@ public sealed partial class GameVersionService
         return OperationResult<string>.Ok(validation.NormalizedPath, version.DisplayName);
     }
 
-    public async Task<OperationResult> EnsureSteamCmdAsync(
+    public string? FindExistingSteamCmdExePath()
+    {
+        var candidates = new List<string>();
+
+        var envPath = Environment.GetEnvironmentVariable("PATH");
+        if (!string.IsNullOrWhiteSpace(envPath))
+        {
+            foreach (var dir in envPath.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                candidates.Add(Path.Combine(dir, "steamcmd.exe"));
+            }
+        }
+
+        candidates.Add(@"C:\steamcmd\steamcmd.exe");
+        candidates.Add(@"D:\steamcmd\steamcmd.exe");
+        candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "SteamCMD", "steamcmd.exe"));
+        candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SteamCMD", "steamcmd.exe"));
+        candidates.Add(_paths.SteamCmdExePath);
+
+        foreach (var candidate in candidates)
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(candidate) && File.Exists(candidate))
+                    return Path.GetFullPath(candidate);
+            }
+            catch
+            {
+                // Ignore malformed PATH entries.
+            }
+        }
+
+        return null;
+    }
+
+    public string? DetectSteamAccountName(string? gamePath = null)
+    {
+        // 1. Check existing SteamCMD's cached account name first (if already logged in there).
+        var steamCmdExe = FindExistingSteamCmdExePath();
+        if (!string.IsNullOrWhiteSpace(steamCmdExe))
+        {
+            var steamCmdConfig = Path.Combine(Path.GetDirectoryName(steamCmdExe)!, "config", "config.vdf");
+            var cachedFromSteamCmd = ParseSteamCmdCachedAccount(steamCmdConfig);
+            if (!string.IsNullOrWhiteSpace(cachedFromSteamCmd))
+                return cachedFromSteamCmd;
+        }
+
+        // 2. Fall back to Steam client's loginusers.vdf (account name only; passwords are never stored there).
+        var loginUsersCandidates = new List<string>
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam", "config", "loginusers.vdf"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Steam", "config", "loginusers.vdf")
+        };
+
+        if (!string.IsNullOrWhiteSpace(gamePath))
+        {
+            try
+            {
+                var steamRoot = Directory.GetParent(Path.GetFullPath(gamePath))?.Parent?.Parent;
+                if (steamRoot is not null)
+                    loginUsersCandidates.Insert(0, Path.Combine(steamRoot.FullName, "config", "loginusers.vdf"));
+            }
+            catch { }
+        }
+
+        foreach (var path in loginUsersCandidates.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var account = ParseSteamLoginUsersAccount(path);
+            if (!string.IsNullOrWhiteSpace(account))
+                return account;
+        }
+
+        return null;
+    }
+
+    public async Task<OperationResult<string>> EnsureSteamCmdAsync(
         IProgress<DownloadProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        if (File.Exists(_paths.SteamCmdExePath))
-            return OperationResult.Ok(CoreStrings.T("SteamCMD is ready.", "SteamCMD가 준비되어 있습니다."));
+        var existing = FindExistingSteamCmdExePath();
+        if (!string.IsNullOrWhiteSpace(existing))
+            return OperationResult<string>.Ok(existing, CoreStrings.T("SteamCMD is ready.", "SteamCMD가 준비되어 있습니다."));
 
         var opName = CoreStrings.T("Download SteamCMD", "SteamCMD 다운로드");
         var stagingDir = Path.Combine(_paths.TempDirectory, $"steamcmd-{Guid.NewGuid():N}");
@@ -128,15 +204,15 @@ public sealed partial class GameVersionService
             ZipSafety.ExtractZipSafely(tempZip, _paths.SteamCmdDirectory);
 
             if (!File.Exists(_paths.SteamCmdExePath))
-                return OperationResult.Fail(CoreStrings.T("steamcmd.exe was not found in the downloaded archive.", "다운로드한 패키지에서 steamcmd.exe를 찾을 수 없습니다."));
+                return OperationResult<string>.Fail(CoreStrings.T("steamcmd.exe was not found in the downloaded archive.", "다운로드한 패키지에서 steamcmd.exe를 찾을 수 없습니다."));
 
             _logger.Info("Versions", CoreStrings.T("Installed SteamCMD tool.", "SteamCMD 도구를 설치했습니다."));
-            return OperationResult.Ok(CoreStrings.T("SteamCMD downloaded.", "SteamCMD를 준비했습니다."));
+            return OperationResult<string>.Ok(_paths.SteamCmdExePath, CoreStrings.T("SteamCMD downloaded.", "SteamCMD를 준비했습니다."));
         }
         catch (Exception ex)
         {
             _logger.Error("Versions", CoreStrings.T("Failed to download SteamCMD.", "SteamCMD 다운로드 실패"), ex);
-            return OperationResult.Fail(CoreStrings.T("Failed to download SteamCMD.", "SteamCMD 다운로드에 실패했습니다."), ex.Message);
+            return OperationResult<string>.Fail(CoreStrings.T("Failed to download SteamCMD.", "SteamCMD 다운로드에 실패했습니다."), ex.Message);
         }
         finally
         {
@@ -149,7 +225,7 @@ public sealed partial class GameVersionService
         CancellationToken cancellationToken = default)
     {
         var ensure = await EnsureSteamCmdAsync(progress, cancellationToken);
-        if (!ensure.Success)
+        if (!ensure.Success || string.IsNullOrWhiteSpace(ensure.Data))
             return OperationResult<IReadOnlyList<SteamBranchInfo>>.Fail(ensure.Message, ensure.ErrorDetail);
 
         var opName = CoreStrings.T("Steam Branches", "Steam 브랜치 조회");
@@ -157,10 +233,11 @@ public sealed partial class GameVersionService
 
         try
         {
+            var steamCmdExe = ensure.Data;
             var psi = new ProcessStartInfo
             {
-                FileName = _paths.SteamCmdExePath,
-                WorkingDirectory = _paths.SteamCmdDirectory,
+                FileName = steamCmdExe,
+                WorkingDirectory = Path.GetDirectoryName(steamCmdExe) ?? _paths.SteamCmdDirectory,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -206,7 +283,7 @@ public sealed partial class GameVersionService
     }
 
     public async Task<OperationResult<GameVersionRecord>> DownloadSteamBranchAsync(
-        string branchName,
+        string? branchName,
         string steamUsername,
         string? betaPassword = null,
         bool isPrivateBranch = false,
@@ -215,43 +292,80 @@ public sealed partial class GameVersionService
         CancellationToken cancellationToken = default)
     {
         var trimmedBranch = branchName?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(trimmedBranch) || !SafeBranchNameRegex().IsMatch(trimmedBranch))
-            return OperationResult<GameVersionRecord>.Fail(CoreStrings.T("Enter a valid Steam branch name (letters, numbers, ., _, -).", "유효한 Steam 브랜치 이름을 입력해 주세요 (영문, 숫자, ., _, -)."));
+        var trimmedPassword = betaPassword?.Trim() ?? string.Empty;
+
+        if (!isPrivateBranch)
+        {
+            if (string.IsNullOrWhiteSpace(trimmedBranch) || !SafeBranchNameRegex().IsMatch(trimmedBranch))
+                return OperationResult<GameVersionRecord>.Fail(CoreStrings.T("Select or enter a valid Steam branch name.", "유효한 Steam 브랜치 이름을 선택하거나 입력해 주세요."));
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(trimmedPassword))
+                return OperationResult<GameVersionRecord>.Fail(CoreStrings.T("Enter the private beta access code.", "비공개 베타 액세스 코드를 입력해 주세요."));
+
+            if (!string.IsNullOrWhiteSpace(trimmedBranch) && !SafeBranchNameRegex().IsMatch(trimmedBranch))
+                return OperationResult<GameVersionRecord>.Fail(CoreStrings.T("Private branch name contains invalid characters.", "비공개 브랜치 이름에 허용되지 않는 문자가 포함되어 있습니다."));
+        }
+
+        if (trimmedPassword.Any(c => c == '"' || c == '\r' || c == '\n'))
+            return OperationResult<GameVersionRecord>.Fail(CoreStrings.T("Beta access code contains invalid characters.", "베타 액세스 코드에 허용되지 않는 문자가 포함되어 있습니다."));
 
         var trimmedUser = steamUsername?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(trimmedUser) || trimmedUser.Any(c => char.IsWhiteSpace(c) || c == '"'))
             return OperationResult<GameVersionRecord>.Fail(CoreStrings.T("Enter your Steam account username to download ADOFAI via SteamCMD.", "SteamCMD로 ADOFAI를 다운로드하려면 Steam 계정 아이디를 입력해 주세요."));
 
-        var trimmedPassword = betaPassword?.Trim() ?? string.Empty;
-        if (isPrivateBranch && string.IsNullOrWhiteSpace(trimmedPassword))
-            return OperationResult<GameVersionRecord>.Fail(CoreStrings.T("Enter the private beta access code for this branch.", "비공개 베타 브랜치의 액세스 코드를 입력해 주세요."));
-
-        if (trimmedPassword.Any(c => c == '"' || c == '\r' || c == '\n'))
-            return OperationResult<GameVersionRecord>.Fail(CoreStrings.T("Beta access code contains invalid characters.", "베타 액세스 코드에 허용되지 않는 문자가 포함되어 있습니다."));
-
         var ensure = await EnsureSteamCmdAsync(progress, cancellationToken);
-        if (!ensure.Success)
+        if (!ensure.Success || string.IsNullOrWhiteSpace(ensure.Data))
             return OperationResult<GameVersionRecord>.Fail(ensure.Message, ensure.ErrorDetail);
 
-        var prefix = isPrivateBranch ? "private" : "steam";
-        var versionId = $"{prefix}-{LauncherPaths.SanitizeSegment(trimmedBranch)}";
+        var steamCmdExe = ensure.Data;
+        var candidateBranches = new List<string>();
+        if (!string.IsNullOrWhiteSpace(trimmedBranch))
+        {
+            candidateBranches.Add(trimmedBranch);
+        }
+        else if (isPrivateBranch)
+        {
+            // Discover password-protected branch names from Steam app info so users only need the beta access code.
+            var branchQuery = await QueryPublicBranchesAsync(progress, cancellationToken);
+            if (branchQuery.Success && branchQuery.Data is not null)
+            {
+                candidateBranches.AddRange(branchQuery.Data
+                    .Where(b => b.PasswordRequired && !string.IsNullOrWhiteSpace(b.Name) && SafeBranchNameRegex().IsMatch(b.Name))
+                    .Select(b => b.Name));
+            }
+
+            if (candidateBranches.Count == 0)
+            {
+                return OperationResult<GameVersionRecord>.Fail(CoreStrings.T(
+                    "Could not auto-detect any password-protected branch name from Steam app info. Enter the optional branch name or unlock the branch in Steam and link its folder.",
+                    "Steam 앱 정보에서 비공개 브랜치 이름을 자동으로 찾지 못했습니다. 선택 입력란에 브랜치 이름을 함께 입력하거나, Steam 베타에서 받은 폴더를 로컬 버전으로 등록해 주세요."));
+            }
+        }
+
+        var idSegment = !string.IsNullOrWhiteSpace(trimmedBranch)
+            ? LauncherPaths.SanitizeSegment(trimmedBranch)
+            : ComputeShortCodeHash(trimmedPassword);
+        var versionId = $"{(isPrivateBranch ? "private" : "steam")}-{idSegment}";
         var installDir = _paths.GetVersionInstallPath(versionId);
         Directory.CreateDirectory(installDir);
 
-        var opName = CoreStrings.T($"Download ADOFAI ({trimmedBranch})", $"ADOFAI 버전 다운로드 ({trimmedBranch})");
+        var opLabel = !string.IsNullOrWhiteSpace(trimmedBranch) ? trimmedBranch : CoreStrings.T("Private Beta", "비공개 베타");
+        var opName = CoreStrings.T($"Download ADOFAI ({opLabel})", $"ADOFAI 버전 다운로드 ({opLabel})");
         progress?.Report(new DownloadProgress(
             opName,
             0,
             null,
-            CoreStrings.T("Complete Steam login/Guard in the SteamCMD window...", "열린 SteamCMD 창에서 Steam 로그인 및 다운로드를 완료해 주세요...")));
+            CoreStrings.T("Complete Steam login/Guard in the SteamCMD window (cached automatically after first login)...", "열린 SteamCMD 창에서 로그인 및 다운로드를 완료해 주세요 (최초 1회 이후 자동 유지)...")));
 
         try
         {
             // Launch Valve's official steamcmd.exe interactively so password & Steam Guard stay strictly inside SteamCMD.
             var psi = new ProcessStartInfo
             {
-                FileName = _paths.SteamCmdExePath,
-                WorkingDirectory = _paths.SteamCmdDirectory,
+                FileName = steamCmdExe,
+                WorkingDirectory = Path.GetDirectoryName(steamCmdExe) ?? _paths.SteamCmdDirectory,
                 UseShellExecute = false,
                 CreateNoWindow = false
             };
@@ -259,26 +373,31 @@ public sealed partial class GameVersionService
             psi.ArgumentList.Add(installDir);
             psi.ArgumentList.Add("+login");
             psi.ArgumentList.Add(trimmedUser);
-            psi.ArgumentList.Add("+app_update");
-            psi.ArgumentList.Add(AdofaiSteamAppId.ToString());
 
-            if (!trimmedBranch.Equals("public", StringComparison.OrdinalIgnoreCase))
+            foreach (var candidateBranch in candidateBranches)
             {
-                psi.ArgumentList.Add("-beta");
-                psi.ArgumentList.Add(trimmedBranch);
-                if (!string.IsNullOrWhiteSpace(trimmedPassword))
+                psi.ArgumentList.Add("+app_update");
+                psi.ArgumentList.Add(AdofaiSteamAppId.ToString());
+
+                if (!candidateBranch.Equals("public", StringComparison.OrdinalIgnoreCase))
                 {
-                    psi.ArgumentList.Add("-betapassword");
-                    psi.ArgumentList.Add(trimmedPassword);
+                    psi.ArgumentList.Add("-beta");
+                    psi.ArgumentList.Add(candidateBranch);
+                    if (!string.IsNullOrWhiteSpace(trimmedPassword))
+                    {
+                        psi.ArgumentList.Add("-betapassword");
+                        psi.ArgumentList.Add(trimmedPassword);
+                    }
                 }
+
+                psi.ArgumentList.Add("validate");
             }
 
-            psi.ArgumentList.Add("validate");
             psi.ArgumentList.Add("+quit");
 
             _logger.Info("Versions", CoreStrings.T(
-                $"Starting SteamCMD download for branch '{trimmedBranch}' (private={isPrivateBranch}) into {installDir}.",
-                $"SteamCMD 버전 다운로드 시작: 브랜치 '{trimmedBranch}' (비공개={isPrivateBranch})"));
+                $"Starting SteamCMD download using '{steamCmdExe}' (candidates={candidateBranches.Count}, private={isPrivateBranch}) into {installDir}.",
+                $"SteamCMD 버전 다운로드 시작 (후보 브랜치 {candidateBranches.Count}개, 비공개={isPrivateBranch})"));
 
             using var process = Process.Start(psi);
             if (process is null)
@@ -290,8 +409,8 @@ public sealed partial class GameVersionService
             if (!validation.IsValid)
             {
                 return OperationResult<GameVersionRecord>.Fail(CoreStrings.T(
-                    $"SteamCMD finished (exit code {process.ExitCode}), but ADOFAI files were not downloaded. Check your Steam login, branch name, or beta code.",
-                    $"SteamCMD가 종료되었지만(코드 {process.ExitCode}) ADOFAI 파일이 확인되지 않았습니다. Steam 로그인, 브랜치 이름 또는 비공개 베타 코드를 확인해 주세요."));
+                    $"SteamCMD finished (exit code {process.ExitCode}), but ADOFAI files were not downloaded. Check your Steam login or beta access code.",
+                    $"SteamCMD가 종료되었지만(코드 {process.ExitCode}) ADOFAI 파일이 확인되지 않았습니다. Steam 로그인 또는 비공개 베타 코드를 확인해 주세요."));
             }
 
             // Ensure steam_appid.txt exists so Steamworks initializes cleanly when launching outside steamapps/common.
@@ -300,17 +419,21 @@ public sealed partial class GameVersionService
                 File.WriteAllText(steamAppIdFile, AdofaiSteamAppId.ToString());
 
             var manifest = ReadAppManifestMetadata(validation.NormalizedPath);
+            var resolvedBranchName = !string.IsNullOrWhiteSpace(manifest.BetaKey)
+                ? manifest.BetaKey
+                : (!string.IsNullOrWhiteSpace(trimmedBranch) ? trimmedBranch : "private");
+
             var label = string.IsNullOrWhiteSpace(displayName)
                 ? (isPrivateBranch
-                    ? CoreStrings.T($"{trimmedBranch} (Private)", $"{trimmedBranch} (비공개)")
-                    : trimmedBranch)
+                    ? CoreStrings.T($"{resolvedBranchName} (Private)", $"{resolvedBranchName} (비공개)")
+                    : resolvedBranchName)
                 : displayName.Trim();
 
             var record = new GameVersionRecord
             {
                 Id = versionId,
                 DisplayName = label,
-                BranchName = trimmedBranch,
+                BranchName = resolvedBranchName,
                 IsDefaultPublic = false,
                 IsPrivateBranch = isPrivateBranch,
                 IsLocalCustom = false,
@@ -327,12 +450,12 @@ public sealed partial class GameVersionService
             doc.Versions.Add(record);
             SaveDocument(doc);
 
-            _logger.Info("Versions", CoreStrings.T($"Downloaded game version '{record.DisplayName}' (branch: {trimmedBranch}, build: {record.BuildId}).", $"게임 버전 '{record.DisplayName}' 다운로드 완료 (브랜치: {trimmedBranch})"));
+            _logger.Info("Versions", CoreStrings.T($"Downloaded game version '{record.DisplayName}' (branch: {resolvedBranchName}, build: {record.BuildId}).", $"게임 버전 '{record.DisplayName}' 다운로드 완료 (브랜치: {resolvedBranchName})"));
             return OperationResult<GameVersionRecord>.Ok(record, CoreStrings.T($"Ready: game version '{record.DisplayName}'.", $"게임 버전 '{record.DisplayName}' 준비가 완료되었습니다."));
         }
         catch (Exception ex)
         {
-            _logger.Error("Versions", CoreStrings.T($"SteamCMD download failed for branch '{trimmedBranch}'.", $"브랜치 '{trimmedBranch}' 다운로드 실패"), ex);
+            _logger.Error("Versions", CoreStrings.T($"SteamCMD download failed for '{opLabel}'.", $"버전 '{opLabel}' 다운로드 실패"), ex);
             return OperationResult<GameVersionRecord>.Fail(CoreStrings.T("Failed to download game version via SteamCMD.", "SteamCMD 게임 버전 다운로드에 실패했습니다."), ex.Message);
         }
     }
@@ -531,6 +654,64 @@ public sealed partial class GameVersionService
         }
 
         return (string.Empty, string.Empty);
+    }
+
+    public static string? ParseSteamLoginUsersAccount(string loginUsersVdfPath)
+    {
+        if (!File.Exists(loginUsersVdfPath))
+            return null;
+
+        try
+        {
+            var text = File.ReadAllText(loginUsersVdfPath);
+            string? fallbackAccount = null;
+            var matches = Regex.Matches(text, "\"\\d{10,}\"\\s*\\{([^}]*)\\}");
+            foreach (Match m in matches)
+            {
+                var body = m.Groups[1].Value;
+                var account = ExtractVdfValue(body, "AccountName");
+                if (string.IsNullOrWhiteSpace(account))
+                    continue;
+
+                fallbackAccount ??= account;
+                if (ExtractVdfValue(body, "MostRecent") == "1")
+                    return account;
+            }
+
+            return fallbackAccount;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static string? ParseSteamCmdCachedAccount(string configVdfPath)
+    {
+        if (!File.Exists(configVdfPath))
+            return null;
+
+        try
+        {
+            var text = File.ReadAllText(configVdfPath);
+            var accountsBlock = Regex.Match(text, "\"Accounts\"\\s*\\{", RegexOptions.IgnoreCase);
+            if (!accountsBlock.Success)
+                return null;
+
+            var start = accountsBlock.Index + accountsBlock.Length;
+            var firstAccount = VdfBlockHeaderRegex().Match(text, start);
+            return firstAccount.Success ? firstAccount.Groups[1].Value.Trim() : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string ComputeShortCodeHash(string code)
+    {
+        var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(code));
+        return Convert.ToHexString(bytes)[..8].ToLowerInvariant();
     }
 
     private static string ExtractVdfValue(string vdfBlock, string key)

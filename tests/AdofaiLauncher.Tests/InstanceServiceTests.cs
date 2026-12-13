@@ -136,7 +136,51 @@ public sealed class InstanceServiceTests
         Assert.Equal(4, parsedBranches.Count);
         Assert.Equal("public", parsedBranches[0].Name);
         Assert.Equal("16000001", parsedBranches[0].BuildId);
+        Assert.Equal("public (build 16000001)", parsedBranches[0].ToString());
         Assert.Contains(parsedBranches, b => b.Name == "internal-qa" && b.PasswordRequired);
+
+        // Verify loginusers.vdf and SteamCMD config.vdf account name detection.
+        var fakeLoginUsers = Path.Combine(ws.Root, "loginusers.vdf");
+        File.WriteAllText(fakeLoginUsers, """
+        "users"
+        {
+            "76561198000000001"
+            {
+                "AccountName"		"old_user"
+                "MostRecent"		"0"
+            }
+            "76561198000000002"
+            {
+                "AccountName"		"active_player"
+                "MostRecent"		"1"
+            }
+        }
+        """);
+        Assert.Equal("active_player", GameVersionService.ParseSteamLoginUsersAccount(fakeLoginUsers));
+
+        var fakeSteamCmdCfg = Path.Combine(ws.Root, "config.vdf");
+        File.WriteAllText(fakeSteamCmdCfg, """
+        "InstallConfigStore"
+        {
+            "Software"
+            {
+                "Valve"
+                {
+                    "Steam"
+                    {
+                        "Accounts"
+                        {
+                            "cached_cmd_user"
+                            {
+                                "SteamID"		"76561198000000002"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        """);
+        Assert.Equal("cached_cmd_user", GameVersionService.ParseSteamCmdCachedAccount(fakeSteamCmdCfg));
 
         // 2. Default instance uses DefaultPublic and resolves to main GamePath.
         var defaultInst = instanceService.EnsureDefaultInstance();

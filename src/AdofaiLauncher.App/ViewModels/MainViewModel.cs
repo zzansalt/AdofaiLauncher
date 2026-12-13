@@ -2310,6 +2310,12 @@ public sealed partial class MainViewModel : ObservableObject
     {
         ClearError();
         RefreshGameVersions();
+        if (string.IsNullOrWhiteSpace(SteamUsername))
+        {
+            var detected = _gameVersionService.DetectSteamAccountName(GamePath);
+            if (!string.IsNullOrWhiteSpace(detected))
+                SteamUsername = detected;
+        }
         IsVersionManagerModalOpen = true;
     }
 
@@ -2330,9 +2336,13 @@ public sealed partial class MainViewModel : ObservableObject
                 return;
             }
 
+            var publicBranches = res.Data.Where(b => !b.PasswordRequired).ToList();
+            if (publicBranches.Count == 0)
+                publicBranches = res.Data.ToList();
+
             var currentBranch = SelectedSteamBranch?.Name;
             SteamBranchOptions.Clear();
-            foreach (var b in res.Data)
+            foreach (var b in publicBranches)
                 SteamBranchOptions.Add(b);
 
             SelectedSteamBranch = SteamBranchOptions.FirstOrDefault(b => b.Name.Equals(currentBranch, StringComparison.OrdinalIgnoreCase))
@@ -2353,7 +2363,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         ClearError();
         var branch = IsPrivateSteamBranch
-            ? PrivateBranchName.Trim()
+            ? (string.IsNullOrWhiteSpace(PrivateBranchName) ? null : PrivateBranchName.Trim())
             : (SelectedSteamBranch?.Name ?? "public");
         var betaCode = IsPrivateSteamBranch ? PrivateBetaCode.Trim() : null;
 

@@ -1772,14 +1772,14 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
-                                                <TextBlock Text="{DynamicResource LabelPrivateBranchName}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
-                                                <TextBox Text="{Binding PrivateBranchName, UpdateSourceTrigger=PropertyChanged}"
-                                                         Tag="{DynamicResource PrivateBranchPlaceholder}" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="2">
                                                 <TextBlock Text="{DynamicResource LabelBetaAccessCode}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding PrivateBetaCode, UpdateSourceTrigger=PropertyChanged}"
                                                          Tag="{DynamicResource BetaCodePlaceholder}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="{DynamicResource LabelPrivateBranchName}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                                <TextBox Text="{Binding PrivateBranchName, UpdateSourceTrigger=PropertyChanged}"
+                                                         Tag="{DynamicResource PrivateBranchPlaceholder}" />
                                             </StackPanel>
                                         </Grid>
 

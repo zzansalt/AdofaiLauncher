@@ -321,6 +321,8 @@ public sealed record SteamBranchInfo(
     public string DisplayLabel => string.IsNullOrWhiteSpace(Description)
         ? (string.IsNullOrWhiteSpace(BuildId) ? Name : $"{Name} (build {BuildId})")
         : $"{Name} — {Description}";
+
+    public override string ToString() => DisplayLabel;
 }
 
 public sealed class BackupManifest

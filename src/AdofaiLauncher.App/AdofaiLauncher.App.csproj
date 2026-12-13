@@ -28,6 +28,9 @@
     <None Update="Resources\default-mod-catalog.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="Resources\steam-branch-presets.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <Target Name="CopyBridgeModAssets" AfterTargets="Build">

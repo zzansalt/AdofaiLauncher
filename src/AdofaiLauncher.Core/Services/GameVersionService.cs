@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using AdofaiLauncher.Core.Localization;
 using AdofaiLauncher.Core.Models;
@@ -15,25 +16,26 @@ public sealed partial class GameVersionService
     private readonly GamePathService _gamePathService;
     private readonly HttpClient _httpClient;
     private readonly FileLogger _logger;
+    private readonly string? _presetsJsonPath;
 
     public GameVersionService(
         LauncherPaths paths,
         GamePathService gamePathService,
         HttpClient httpClient,
-        FileLogger logger)
+        FileLogger logger,
+        string? presetsJsonPath = null)
     {
         _paths = paths;
         _gamePathService = gamePathService;
         _httpClient = httpClient;
         _logger = logger;
+        _presetsJsonPath = presetsJsonPath;
     }
 
-    public static IReadOnlyList<SteamBranchInfo> GetPresetTournamentBranches() =>
-    [
-        new("awc2027", string.Empty, CoreStrings.T("AWC 2027 Tournament", "AWC 2027 대회용"), true, "towardthetower")
-    ];
+    public IReadOnlyList<SteamBranchInfo> GetPresetTournamentBranches() =>
+        LoadPresetBranches(_presetsJsonPath);
 
-    public static IReadOnlyList<SteamBranchInfo> GetDefaultPublicBranches() =>
+    public IReadOnlyList<SteamBranchInfo> GetDefaultBranches() =>
     [
         new("public", string.Empty, CoreStrings.T("Default public release", "기본 공개 버전"), false),
         new("beta", string.Empty, CoreStrings.T("Public beta testing branch", "공개 베타 테스트 브랜치"), false),
@@ -42,10 +44,60 @@ public sealed partial class GameVersionService
         ..GetPresetTournamentBranches()
     ];
 
-    public static IReadOnlyList<SteamBranchInfo> MergePresetBranches(IReadOnlyList<SteamBranchInfo> fetched)
+    public static IReadOnlyList<SteamBranchInfo> LoadPresetBranches(string? presetsJsonPath = null)
+    {
+        if (!string.IsNullOrWhiteSpace(presetsJsonPath) && File.Exists(presetsJsonPath))
+        {
+            try
+            {
+                var defs = JsonSerializer.Deserialize<List<SteamBranchPresetDefinition>>(
+                    File.ReadAllText(presetsJsonPath),
+                    JsonStore.Options);
+                if (defs is not null)
+                {
+                    var loaded = defs
+                        .Where(d => !string.IsNullOrWhiteSpace(d.Name))
+                        .Select(d => new SteamBranchInfo(
+                            d.Name.Trim(),
+                            string.Empty,
+                            CoreStrings.T(
+                                string.IsNullOrWhiteSpace(d.DescriptionEn) ? d.Name.Trim() : d.DescriptionEn.Trim(),
+                                string.IsNullOrWhiteSpace(d.DescriptionKo) ? d.DescriptionEn.Trim() : d.DescriptionKo.Trim()),
+                            PasswordRequired: !string.IsNullOrWhiteSpace(d.BetaPassword),
+                            PresetBetaPassword: string.IsNullOrWhiteSpace(d.BetaPassword) ? null : d.BetaPassword.Trim()))
+                        .ToList();
+
+                    if (loaded.Count > 0)
+                        return loaded;
+                }
+            }
+            catch
+            {
+                // Fall back to built-in tournament presets if the JSON file is unreadable.
+            }
+        }
+
+        return
+        [
+            new("awc2027", string.Empty, CoreStrings.T("AWC 2027 Tournament", "AWC 2027 대회용"), true, "towardthetower")
+        ];
+    }
+
+    public static IReadOnlyList<SteamBranchInfo> GetDefaultPublicBranches() =>
+    [
+        new("public", string.Empty, CoreStrings.T("Default public release", "기본 공개 버전"), false),
+        new("beta", string.Empty, CoreStrings.T("Public beta testing branch", "공개 베타 테스트 브랜치"), false),
+        new("older", string.Empty, CoreStrings.T("Previous stable version", "이전 안정 버전"), false),
+        new("older-2.9.8", string.Empty, CoreStrings.T("Legacy v2.9.8 compatibility branch", "구버전 2.9.8 호환 브랜치"), false),
+        ..LoadPresetBranches()
+    ];
+
+    public static IReadOnlyList<SteamBranchInfo> MergePresetBranches(
+        IReadOnlyList<SteamBranchInfo> fetched,
+        IReadOnlyList<SteamBranchInfo>? presets = null)
     {
         var merged = fetched.ToList();
-        foreach (var preset in GetPresetTournamentBranches())
+        foreach (var preset in presets ?? LoadPresetBranches())
         {
             var idx = merged.FindIndex(b => b.Name.Equals(preset.Name, StringComparison.OrdinalIgnoreCase));
             if (idx >= 0)
@@ -64,6 +116,21 @@ public sealed partial class GameVersionService
         }
 
         return merged;
+    }
+
+    public string ResolveVersionsRootDirectory(string? customVersionsRoot = null)
+    {
+        if (string.IsNullOrWhiteSpace(customVersionsRoot))
+            return _paths.VersionsDirectory;
+
+        try
+        {
+            return Path.GetFullPath(customVersionsRoot.Trim());
+        }
+        catch
+        {
+            return _paths.VersionsDirectory;
+        }
     }
 
     public GameVersionsDocument LoadDocument() =>
@@ -294,13 +361,13 @@ public sealed partial class GameVersionService
             var parsed = ParseSteamBranchesFromAppInfo(output);
             if (parsed.Count == 0)
             {
-                var fallback = GetDefaultPublicBranches();
+                var fallback = GetDefaultBranches();
                 return OperationResult<IReadOnlyList<SteamBranchInfo>>.Ok(
                     fallback,
                     CoreStrings.T("Loaded default ADOFAI branch list.", "기본 ADOFAI 브랜치 목록을 불러왔습니다."));
             }
 
-            var branches = MergePresetBranches(parsed);
+            var branches = MergePresetBranches(parsed, GetPresetTournamentBranches());
 
             _logger.Info("Versions", CoreStrings.T($"Fetched {branches.Count} Steam branches for AppID {AdofaiSteamAppId}.", $"Steam에서 ADOFAI 브랜치 {branches.Count}개를 조회했습니다."));
             return OperationResult<IReadOnlyList<SteamBranchInfo>>.Ok(
@@ -321,7 +388,8 @@ public sealed partial class GameVersionService
         bool isPrivateBranch = false,
         string? displayName = null,
         IProgress<DownloadProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? customVersionsRoot = null)
     {
         var trimmedBranch = branchName?.Trim() ?? string.Empty;
         var trimmedPassword = betaPassword?.Trim() ?? string.Empty;
@@ -390,7 +458,9 @@ public sealed partial class GameVersionService
             ? LauncherPaths.SanitizeSegment(trimmedBranch)
             : ComputeShortCodeHash(trimmedPassword);
         var versionId = $"{(isPrivateBranch ? "private" : "steam")}-{idSegment}";
-        var installDir = _paths.GetVersionInstallPath(versionId);
+        var versionsRoot = ResolveVersionsRootDirectory(customVersionsRoot);
+        Directory.CreateDirectory(versionsRoot);
+        var installDir = Path.Combine(versionsRoot, LauncherPaths.SanitizeSegment(versionId));
         Directory.CreateDirectory(installDir);
 
         var opLabel = !string.IsNullOrWhiteSpace(trimmedBranch) ? trimmedBranch : CoreStrings.T("Private Beta", "비공개 베타");
@@ -549,7 +619,7 @@ public sealed partial class GameVersionService
         return OperationResult<GameVersionRecord>.Ok(record, CoreStrings.T($"Registered '{record.DisplayName}'.", $"'{record.DisplayName}' 버전을 등록했습니다."));
     }
 
-    public OperationResult DeleteVersion(string versionId, bool isGameRunning)
+    public OperationResult DeleteVersion(string versionId, bool isGameRunning, string? customVersionsRoot = null)
     {
         if (string.IsNullOrWhiteSpace(versionId) ||
             versionId.Equals(GameVersionIds.DefaultPublic, StringComparison.OrdinalIgnoreCase))
@@ -567,15 +637,19 @@ public sealed partial class GameVersionService
 
         try
         {
-            // Only delete files we downloaded inside our own versions directory; never delete user-owned external folders.
+            // Only delete folders we downloaded under the default or configured versions directory; never delete external local folders.
             if (!target.IsLocalCustom && !string.IsNullOrWhiteSpace(target.InstallPath))
             {
-                var fullVersionsRoot = Path.GetFullPath(_paths.VersionsDirectory);
-                if (!fullVersionsRoot.EndsWith(Path.DirectorySeparatorChar))
-                    fullVersionsRoot += Path.DirectorySeparatorChar;
-
                 var fullTarget = Path.GetFullPath(target.InstallPath);
-                if (fullTarget.StartsWith(fullVersionsRoot, StringComparison.OrdinalIgnoreCase) && Directory.Exists(fullTarget))
+                var allowedRoots = new[] { _paths.VersionsDirectory, ResolveVersionsRootDirectory(customVersionsRoot) }
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select(r =>
+                    {
+                        var full = Path.GetFullPath(r);
+                        return full.EndsWith(Path.DirectorySeparatorChar) ? full : full + Path.DirectorySeparatorChar;
+                    });
+
+                if (allowedRoots.Any(root => fullTarget.StartsWith(root, StringComparison.OrdinalIgnoreCase)) && Directory.Exists(fullTarget))
                     Directory.Delete(fullTarget, recursive: true);
             }
 

@@ -146,6 +146,22 @@ public sealed class InstanceServiceTests
         Assert.Contains(mergedBranches,
             b => b.Name == "awc2027" && b.PresetBetaPassword == "towardthetower");
 
+        // Verify custom presets JSON file loads dynamically and custom versions root directory resolves properly.
+        var customPresetsPath = Path.Combine(ws.Root, "steam-branch-presets.json");
+        File.WriteAllText(customPresetsPath, """
+        [
+          { "name": "awc2027", "descriptionEn": "AWC 2027 Tournament", "descriptionKo": "AWC 2027 대회용", "betaPassword": "towardthetower" },
+          { "name": "awc2028", "descriptionEn": "AWC 2028 Tournament", "descriptionKo": "AWC 2028 대회용", "betaPassword": "futurecode" }
+        ]
+        """);
+        var loadedPresets = GameVersionService.LoadPresetBranches(customPresetsPath);
+        Assert.Equal(2, loadedPresets.Count);
+        Assert.Contains(loadedPresets, p => p.Name == "awc2028" && p.PresetBetaPassword == "futurecode");
+
+        Assert.Equal(ws.Paths.VersionsDirectory, versionService.ResolveVersionsRootDirectory(null));
+        var customRoot = Path.Combine(ws.Root, "CustomVersions");
+        Assert.Equal(Path.GetFullPath(customRoot), versionService.ResolveVersionsRootDirectory(customRoot));
+
         // Verify loginusers.vdf and SteamCMD config.vdf account name detection.
         var fakeLoginUsers = Path.Combine(ws.Root, "loginusers.vdf");
         File.WriteAllText(fakeLoginUsers, """

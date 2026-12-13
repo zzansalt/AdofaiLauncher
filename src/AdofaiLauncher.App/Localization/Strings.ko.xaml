@@ -170,6 +170,8 @@
     <sys:String x:Key="SteamUsernamePlaceholder">Steam 로그인 아이디</sys:String>
     <sys:String x:Key="LabelVersionAlias">표시 이름 (선택)</sys:String>
     <sys:String x:Key="VersionAliasPlaceholder">비워두면 브랜치 이름 사용</sys:String>
+    <sys:String x:Key="LabelVersionsDownloadDir">다운로드 저장 경로</sys:String>
+    <sys:String x:Key="BtnDefaultPath">기본값</sys:String>
     <sys:String x:Key="SteamCmdAuthHint">PC에 이미 설치된 SteamCMD가 있으면 자동 재사용합니다. SteamCMD는 Steam 앱과 세션이 별도라 최초 1회만 로그인하면 이후에는 캐시된 세션으로 자동 진행됩니다.</sys:String>
     <sys:String x:Key="BtnDownloadSteamBranch">SteamCMD로 다운로드</sys:String>
     <sys:String x:Key="LocalVersionSectionTitle">로컬 게임 버전 폴더 등록</sys:String>

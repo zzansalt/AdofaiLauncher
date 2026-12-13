@@ -211,6 +211,7 @@ public sealed partial class MainViewModel : ObservableObject
     private string _privateBetaCode = string.Empty;
     private string _steamUsername = string.Empty;
     private string _steamVersionDisplayName = string.Empty;
+    private string _versionsDownloadDirectory = string.Empty;
     private string _localVersionFolderPath = string.Empty;
     private string _localVersionName = string.Empty;
     private bool _localVersionIsPrivate;
@@ -328,6 +329,8 @@ public sealed partial class MainViewModel : ObservableObject
         CloseVersionManagerModalCommand = new RelayCommand(() => IsVersionManagerModalOpen = false);
         FetchSteamBranchesCommand = new AsyncRelayCommand(FetchSteamBranchesAsync);
         DownloadSteamVersionCommand = new AsyncRelayCommand(DownloadSteamVersionAsync);
+        BrowseVersionsDirectoryCommand = new RelayCommand(BrowseVersionsDirectory);
+        ResetVersionsDirectoryCommand = new RelayCommand(ResetVersionsDirectory);
         BrowseLocalVersionFolderCommand = new RelayCommand(BrowseLocalVersionFolder);
         RegisterLocalVersionCommand = new RelayCommand(RegisterLocalVersion);
         DeleteGameVersionCommand = new RelayCommand(p => DeleteGameVersion(p as GameVersionItemVm));
@@ -866,6 +869,11 @@ public sealed partial class MainViewModel : ObservableObject
     public string PrivateBetaCode { get => _privateBetaCode; set => SetProperty(ref _privateBetaCode, value); }
     public string SteamUsername { get => _steamUsername; set => SetProperty(ref _steamUsername, value); }
     public string SteamVersionDisplayName { get => _steamVersionDisplayName; set => SetProperty(ref _steamVersionDisplayName, value); }
+    public string VersionsDownloadDirectory
+    {
+        get => _versionsDownloadDirectory;
+        set => SetProperty(ref _versionsDownloadDirectory, value);
+    }
     public string LocalVersionFolderPath { get => _localVersionFolderPath; set => SetProperty(ref _localVersionFolderPath, value); }
     public string LocalVersionName { get => _localVersionName; set => SetProperty(ref _localVersionName, value); }
     public bool LocalVersionIsPrivate { get => _localVersionIsPrivate; set => SetProperty(ref _localVersionIsPrivate, value); }
@@ -1085,6 +1093,8 @@ public sealed partial class MainViewModel : ObservableObject
     public RelayCommand CloseVersionManagerModalCommand { get; }
     public AsyncRelayCommand FetchSteamBranchesCommand { get; }
     public AsyncRelayCommand DownloadSteamVersionCommand { get; }
+    public RelayCommand BrowseVersionsDirectoryCommand { get; }
+    public RelayCommand ResetVersionsDirectoryCommand { get; }
     public RelayCommand BrowseLocalVersionFolderCommand { get; }
     public RelayCommand RegisterLocalVersionCommand { get; }
     public RelayCommand DeleteGameVersionCommand { get; }
@@ -1346,6 +1356,7 @@ public sealed partial class MainViewModel : ObservableObject
         TufApiBaseUrl = settings.TufApiBaseUrl;
         UpdateRepoUrl = settings.UpdateRepositoryUrl;
         MapLaunchArgsTemplate = settings.MapLaunchArgumentsTemplate;
+        VersionsDownloadDirectory = _gameVersionService.ResolveVersionsRootDirectory(settings.VersionsDirectory);
         IsDarkTheme = settings.IsDarkTheme;
         SelectedLanguage = LanguageOptions.FirstOrDefault(l => l.Code.Equals(settings.Language, StringComparison.OrdinalIgnoreCase))
             ?? LanguageOptions[0];
@@ -2300,10 +2311,34 @@ public sealed partial class MainViewModel : ObservableObject
 
         if (SteamBranchOptions.Count == 0)
         {
-            foreach (var b in GameVersionService.GetDefaultPublicBranches())
+            foreach (var b in _gameVersionService.GetDefaultBranches())
                 SteamBranchOptions.Add(b);
             SelectedSteamBranch = SteamBranchOptions.FirstOrDefault();
         }
+    }
+
+    private void BrowseVersionsDirectory()
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = CoreStrings.T("Select Game Versions Download Folder", "게임 버전 다운로드 폴더 선택")
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            VersionsDownloadDirectory = dialog.FolderName;
+            _settings.VersionsDirectory = dialog.FolderName;
+            _settingsService.Save(_settings);
+            NotifyStatus(CoreStrings.T("Updated game versions download folder.", "게임 버전 다운로드 폴더를 변경했습니다."));
+        }
+    }
+
+    private void ResetVersionsDirectory()
+    {
+        _settings.VersionsDirectory = string.Empty;
+        _settingsService.Save(_settings);
+        VersionsDownloadDirectory = _paths.VersionsDirectory;
+        NotifyStatus(CoreStrings.T("Restored default game versions folder.", "게임 버전 다운로드 폴더를 기본 경로로 되돌렸습니다."));
     }
 
     private void OpenVersionManagerModal()
@@ -2375,13 +2410,24 @@ public sealed partial class MainViewModel : ObservableObject
         var progress = CreateProgressReporter();
         try
         {
+            var customVersionsRoot = string.IsNullOrWhiteSpace(VersionsDownloadDirectory)
+                ? _settings.VersionsDirectory
+                : VersionsDownloadDirectory.Trim();
+
+            if (!string.Equals(customVersionsRoot, _paths.VersionsDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                _settings.VersionsDirectory = customVersionsRoot;
+                _settingsService.Save(_settings);
+            }
+
             var res = await _gameVersionService.DownloadSteamBranchAsync(
                 branch,
                 SteamUsername,
                 betaCode,
                 effectivePrivate,
                 SteamVersionDisplayName,
-                progress);
+                progress,
+                customVersionsRoot: customVersionsRoot);
 
             if (!res.Success || res.Data is null)
             {
@@ -2457,7 +2503,7 @@ public sealed partial class MainViewModel : ObservableObject
             () =>
             {
                 ClearError();
-                var res = _gameVersionService.DeleteVersion(version.Id, IsGameRunning);
+                var res = _gameVersionService.DeleteVersion(version.Id, IsGameRunning, VersionsDownloadDirectory);
                 if (!res.Success)
                 {
                     SetError(res.Message, res.ErrorDetail);

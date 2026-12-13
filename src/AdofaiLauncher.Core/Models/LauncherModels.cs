@@ -26,6 +26,7 @@ public sealed class LauncherSettings
     public string TufApiBaseUrl { get; set; } = "https://api.tuforums.com/v2/database/levels";
     public string UpdateRepositoryUrl { get; set; } = DefaultUpdateRepositoryUrl;
     public string MapLaunchArgumentsTemplate { get; set; } = string.Empty;
+    public string VersionsDirectory { get; set; } = string.Empty;
     public bool IsDarkTheme { get; set; } = false;
     public string Language { get; set; } = "en";
     public string LastSeenAppVersion { get; set; } = string.Empty;
@@ -310,6 +311,14 @@ public sealed class GameVersionsDocument
 {
     public int SchemaVersion { get; set; } = SchemaVersions.CurrentVersions;
     public List<GameVersionRecord> Versions { get; set; } = [];
+}
+
+public sealed class SteamBranchPresetDefinition
+{
+    public string Name { get; set; } = string.Empty;
+    public string DescriptionEn { get; set; } = string.Empty;
+    public string DescriptionKo { get; set; } = string.Empty;
+    public string BetaPassword { get; set; } = string.Empty;
 }
 
 public sealed record SteamBranchInfo(

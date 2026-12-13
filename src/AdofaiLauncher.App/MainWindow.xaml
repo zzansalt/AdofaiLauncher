@@ -1801,6 +1801,20 @@
                                             </StackPanel>
                                         </Grid>
 
+                                        <TextBlock Text="{DynamicResource LabelVersionsDownloadDir}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,0,0,4" />
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Text="{Binding VersionsDownloadDirectory, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" />
+                                            <Button Grid.Column="1" Content="{DynamicResource BtnBrowse}" Command="{Binding BrowseVersionsDirectoryCommand}"
+                                                    Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" />
+                                            <Button Grid.Column="2" Content="{DynamicResource BtnDefaultPath}" Command="{Binding ResetVersionsDirectoryCommand}"
+                                                    Style="{StaticResource SecondaryButton}" />
+                                        </Grid>
+
                                         <TextBlock Text="{DynamicResource SteamCmdAuthHint}" Foreground="{DynamicResource TextMuted}" FontSize="11.5"
                                                    TextWrapping="Wrap" Margin="0,0,0,10" />
 

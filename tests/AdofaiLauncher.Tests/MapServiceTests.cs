@@ -51,6 +51,11 @@ public sealed class MapServiceTests
         var page2 = await provider.SearchMapsPageAsync(new TufSearchFilter { Limit = 1, Offset = 1 }, jsonPath);
         Assert.True(page2.Success);
         Assert.Equal("102", Assert.Single(page2.Data!.Items).Id);
+
+        var byDownloads = await provider.SearchMapsPageAsync(new TufSearchFilter { SortBy = "DOWNLOADS_DESC" }, jsonPath);
+        Assert.True(byDownloads.Success);
+        Assert.Equal("101", byDownloads.Data!.Items[0].Id);
+        Assert.Contains("sort=LIKES_DESC", TufApiMapProvider.BuildRequestUrl(TufApiMapProvider.DefaultBaseUrl, new TufSearchFilter { SortBy = "DOWNLOADS_DESC" }));
     }
 
     [Fact]
@@ -194,5 +199,40 @@ public sealed class MapServiceTests
         Assert.Equal("WF", detail.Leaderboard[0].Flags);
         Assert.Equal("100.00%", detail.Leaderboard[0].AccuracyDisplay);
         Assert.Equal("1.25x", detail.Leaderboard[0].SpeedDisplay);
+    }
+
+    [Fact]
+    public void MapService_ImportsAdozipDirectly_AndHandlesNestedAdozipInsideZip()
+    {
+        using var ws = new TestWorkspace();
+        using var http = new HttpClient();
+        var pathService = new GamePathService(ws.Logger);
+        var processService = new GameProcessService(pathService, ws.Logger);
+        var mapService = new MapService(ws.Paths, processService, http, ws.Logger);
+
+        // 1. Direct .adozip file import.
+        var adozipPath = ws.CreateZip("custom-level.adozip", new Dictionary<string, string>
+        {
+            ["main.adofai"] = """{ "settings": { "song": "Adozip Song", "artist": "Composer", "author": "MapperA" } }""",
+            ["song.ogg"] = "AUDIO",
+            ["__MACOSX/._main.adofai"] = "GARBAGE"
+        });
+
+        var directRes = mapService.ImportExternalZip(adozipPath);
+        Assert.True(directRes.Success);
+        Assert.Equal("External ADOZIP", directRes.Data!.SourceName);
+        Assert.Equal("MapperA", directRes.Data.Author);
+        Assert.Single(mapService.GetMapChartFiles(directRes.Data));
+
+        // 2. Outer .zip wrapping an inner .adozip.
+        var outerZip = Path.Combine(ws.Root, "wrapped-adozip.zip");
+        using (var archive = System.IO.Compression.ZipFile.Open(outerZip, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(archive, adozipPath, "custom-level.adozip");
+        }
+
+        var nestedRes = mapService.ImportExternalZip(outerZip);
+        Assert.True(nestedRes.Success);
+        Assert.True(File.Exists(mapService.GetMapEntryFullPath(nestedRes.Data!)));
     }
 }

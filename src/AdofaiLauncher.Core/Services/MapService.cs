@@ -120,11 +120,15 @@ public sealed class MapService
         IProgress<DownloadProgress>? progress = null)
     {
         if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath))
-            return OperationResult<InstalledMapRecord>.Fail(CoreStrings.T("Selected external ZIP file was not found.", "선택한 외부 ZIP 파일을 찾을 수 없습니다."));
+            return OperationResult<InstalledMapRecord>.Fail(CoreStrings.T("Selected map archive file was not found.", "선택한 외부 맵 파일(.zip/.adozip)을 찾을 수 없습니다."));
 
         var fileTitle = string.IsNullOrWhiteSpace(customTitle)
             ? Path.GetFileNameWithoutExtension(zipPath)
             : customTitle.Trim();
+
+        var ext = Path.GetExtension(zipPath);
+        var isAdozip = ext.Equals(".adozip", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".adofaizip", StringComparison.OrdinalIgnoreCase);
 
         var id = $"zip-{LauncherPaths.SanitizeSegment(fileTitle)}-{Guid.NewGuid().ToString("N")[..6]}";
         return InstallFromValidatedZipInternal(
@@ -134,7 +138,9 @@ public sealed class MapService
             fallbackArtist: string.Empty,
             fallbackAuthor: string.IsNullOrWhiteSpace(customAuthor) ? string.Empty : customAuthor.Trim(),
             difficulty: "-",
-            sourceName: CoreStrings.T("External ZIP", "외부 ZIP"),
+            sourceName: isAdozip
+                ? CoreStrings.T("External ADOZIP", "외부 ADOZIP")
+                : CoreStrings.T("External ZIP", "외부 ZIP"),
             sourceUrl: zipPath,
             progress: progress);
     }
@@ -153,12 +159,28 @@ public sealed class MapService
         var stagingExtract = Path.Combine(_paths.TempDirectory, $"map-ext-{Guid.NewGuid():N}");
         try
         {
-            progress?.Report(new DownloadProgress(CoreStrings.T($"Install Map: {fallbackTitle}", $"맵 설치: {fallbackTitle}"), 0, null, CoreStrings.T("Validating and extracting ZIP...", "ZIP 검증 및 압축 해제 중...")));
+            progress?.Report(new DownloadProgress(CoreStrings.T($"Install Map: {fallbackTitle}", $"맵 설치: {fallbackTitle}"), 0, null, CoreStrings.T("Validating and extracting archive...", "맵 아카이브 검증 및 압축 해제 중...")));
             ZipSafety.ExtractZipSafely(zipPath, stagingExtract);
 
-            var adofaiFiles = Directory.GetFiles(stagingExtract, "*.adofai", SearchOption.AllDirectories);
+            var adofaiFiles = FindAdofaiFiles(stagingExtract);
             if (adofaiFiles.Length == 0)
-                return OperationResult<InstalledMapRecord>.Fail(CoreStrings.T("No .adofai chart file was found inside the ZIP.", "ZIP 파일 안에 얼불춤 맵(.adofai) 파일이 포함되어 있지 않습니다."));
+            {
+                // Support archives that wrap a single .adozip / .adofaizip / .zip chart package inside (1 level deep).
+                var nestedArchive = Directory.GetFiles(stagingExtract, "*", SearchOption.AllDirectories)
+                    .Where(f => !IsMacOsMetadataPath(stagingExtract, f))
+                    .FirstOrDefault(IsSupportedMapArchiveFile);
+
+                if (nestedArchive is not null)
+                {
+                    var nestedTarget = Path.Combine(stagingExtract, "__nested_chart");
+                    ZipSafety.ExtractZipSafely(nestedArchive, nestedTarget);
+                    File.Delete(nestedArchive);
+                    adofaiFiles = FindAdofaiFiles(stagingExtract);
+                }
+            }
+
+            if (adofaiFiles.Length == 0)
+                return OperationResult<InstalledMapRecord>.Fail(CoreStrings.T("No .adofai chart file was found inside the map archive.", "맵 파일(.zip/.adozip) 안에 얼불춤 맵(.adofai) 파일이 포함되어 있지 않습니다."));
 
             var entryFile = adofaiFiles.FirstOrDefault(f => Path.GetFileName(f).Equals("main.adofai", StringComparison.OrdinalIgnoreCase))
                 ?? adofaiFiles[0];
@@ -248,7 +270,7 @@ public sealed class MapService
         if (!Directory.Exists(mapDir))
             return [];
 
-        var files = Directory.GetFiles(mapDir, "*.adofai", SearchOption.AllDirectories)
+        var files = FindAdofaiFiles(mapDir)
             .Select(fullPath =>
             {
                 var rel = Path.GetRelativePath(mapDir, fullPath);
@@ -326,6 +348,26 @@ public sealed class MapService
             ? CoreStrings.T($"Launched ADOFAI with '{map.Title}' ({fileName}).", $"'{map.Title}' ({fileName}) 맵으로 얼불춤을 실행했습니다.")
             : CoreStrings.T($"Launched ADOFAI with '{map.Title}' ({fileName}). Install Map Bridge for auto-open.", $"'{map.Title}' ({fileName}) 맵으로 얼불춤을 실행했습니다 (자동 열기를 위해 맵 연동 모드 설치 권장).");
         return OperationResult<string>.Ok(entryFullPath, msg);
+    }
+
+    private static string[] FindAdofaiFiles(string rootDir) =>
+        Directory.GetFiles(rootDir, "*.adofai", SearchOption.AllDirectories)
+            .Where(f => !IsMacOsMetadataPath(rootDir, f))
+            .ToArray();
+
+    private static bool IsSupportedMapArchiveFile(string path)
+    {
+        var ext = Path.GetExtension(path);
+        return ext.Equals(".adozip", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".adofaizip", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".zip", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsMacOsMetadataPath(string rootDir, string filePath)
+    {
+        var relative = Path.GetRelativePath(rootDir, filePath);
+        var segments = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return segments.Any(s => s.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase) || s.StartsWith("._", StringComparison.Ordinal));
     }
 
     private static (string Song, string Artist, string Author) TryReadAdofaiHeader(string adofaiPath)

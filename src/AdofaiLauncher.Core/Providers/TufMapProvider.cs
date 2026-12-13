@@ -71,15 +71,18 @@ public sealed class TufApiMapProvider : ITufMapProvider
 
             var json = await resp.Content.ReadAsStringAsync(cancellationToken);
             var parsed = ParseLevelsResponse(json);
+            var items = filter.SortBy.Equals("DOWNLOADS_DESC", StringComparison.OrdinalIgnoreCase)
+                ? parsed.Items.OrderByDescending(m => m.DownloadCount).ThenByDescending(m => m.Likes).ToList()
+                : parsed.Items;
 
             return OperationResult<TufSearchPage>.Ok(
                 new TufSearchPage
                 {
-                    Items = parsed.Items,
-                    TotalCount = parsed.TotalCount ?? parsed.Items.Count,
-                    HasMore = parsed.HasMore ?? (filter.Limit > 0 && parsed.Items.Count >= filter.Limit)
+                    Items = items,
+                    TotalCount = parsed.TotalCount ?? items.Count,
+                    HasMore = parsed.HasMore ?? (filter.Limit > 0 && items.Count >= filter.Limit)
                 },
-                CoreStrings.T($"Loaded {parsed.Items.Count} TUF maps.", $"TUF 맵 {parsed.Items.Count}개를 불러왔습니다."));
+                CoreStrings.T($"Loaded {items.Count} TUF maps.", $"TUF 맵 {items.Count}개를 불러왔습니다."));
         }
         catch (Exception ex)
         {
@@ -165,7 +168,13 @@ public sealed class TufApiMapProvider : ITufMapProvider
             queryParts.Add($"pguRange={Uri.EscapeDataString(pguRange)}");
 
         if (!string.IsNullOrWhiteSpace(filter.SortBy))
-            queryParts.Add($"sort={Uri.EscapeDataString(filter.SortBy.Trim())}");
+        {
+            // shortcut: TUF v2 API has no native downloadCount sort; fetch via LIKES_DESC and sort page by DownloadCount.
+            var apiSort = filter.SortBy.Trim().Equals("DOWNLOADS_DESC", StringComparison.OrdinalIgnoreCase)
+                ? "LIKES_DESC"
+                : filter.SortBy.Trim();
+            queryParts.Add($"sort={Uri.EscapeDataString(apiSort)}");
+        }
 
         if (filter.Limit > 0)
             queryParts.Add($"limit={filter.Limit}");
@@ -316,6 +325,8 @@ public sealed class TufApiMapProvider : ITufMapProvider
 
         query = filter.SortBy?.ToUpperInvariant() switch
         {
+            "DOWNLOADS_DESC" => query.OrderByDescending(m => m.DownloadCount).ThenByDescending(m => m.Likes),
+            "LIKES_DESC" => query.OrderByDescending(m => m.Likes).ThenByDescending(m => m.DownloadCount),
             "TITLE" => query.OrderBy(m => m.Title, StringComparer.OrdinalIgnoreCase),
             "DIFF_ASC" => query.OrderBy(m => ParsePguRank(m.Difficulty) ?? 999),
             "DIFF_DESC" => query.OrderByDescending(m => ParsePguRank(m.Difficulty) ?? -1),

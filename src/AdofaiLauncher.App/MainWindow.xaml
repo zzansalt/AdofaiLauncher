@@ -179,7 +179,16 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBannerFg}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12.5" />
-                        <Button Grid.Column="1" Content="{DynamicResource BtnDismiss}" Command="{Binding DismissErrorCommand}" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0" Padding="10,4" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <Button Content="{DynamicResource BtnInstallUmm}" Command="{Binding InstallUmmCommand}"
+                                    Visibility="{Binding ShowInstallUmmInErrorBanner, Converter={StaticResource BoolToVis}}"
+                                    Style="{StaticResource PrimaryButton}" Padding="12,5" Margin="0,0,8,0" />
+                            <Button Content="{DynamicResource BtnInstallBridge}" Command="{Binding InstallBridgeModCommand}"
+                                    Visibility="{Binding ShowInstallBridgeInErrorBanner, Converter={StaticResource BoolToVis}}"
+                                    Style="{StaticResource PrimaryButton}" Padding="12,5" Margin="0,0,8,0" />
+                            <Button Content="{DynamicResource BtnDismiss}" Command="{Binding DismissErrorCommand}"
+                                    Style="{StaticResource SecondaryButton}" Padding="10,4" />
+                        </StackPanel>
                     </Grid>
                 </Border>
 
@@ -431,8 +440,9 @@
                                             <TextBlock Text="{Binding GameStatusDetailText}" Foreground="{DynamicResource TextSecondary}" FontSize="13" TextWrapping="Wrap" />
                                         </StackPanel>
 
-                                        <Button Content="{DynamicResource BtnLaunchGame}" Command="{Binding LaunchGameCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,0,8" />
-                                        <Button Content="{DynamicResource BtnStopGame}" Command="{Binding StopGameCommand}" Style="{StaticResource SecondaryButton}"
+                                        <Button Content="{DynamicResource BtnLaunchGame}" Command="{Binding LaunchGameCommand}" Style="{StaticResource PrimaryButton}"
+                                                Visibility="{Binding IsGameNotRunning, Converter={StaticResource BoolToVis}}" />
+                                        <Button Content="{DynamicResource BtnStopGame}" Command="{Binding StopGameCommand}" Style="{StaticResource FireButton}"
                                                 Visibility="{Binding IsGameRunning, Converter={StaticResource BoolToVis}}" />
                                         <TextBlock Text="{Binding ActiveInstanceDisplay}" Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,10,0,0" />
                                     </StackPanel>
@@ -452,7 +462,35 @@
                                         <TextBlock Text="{Binding UpdateStatusText}" Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" />
                                         <Button Content="{DynamicResource BtnCheckUpdates}" Command="{Binding CheckUpdatesCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,0,6" />
                                         <Button Content="{DynamicResource BtnApplyUpdate}" Command="{Binding ApplyUpdateCommand}" Style="{StaticResource PrimaryButton}"
-                                                Visibility="{Binding CanApplyUpdate, Converter={StaticResource BoolToVis}}" />
+                                                Visibility="{Binding CanApplyUpdate, Converter={StaticResource BoolToVis}}" Margin="0,0,0,6" />
+
+                                        <!-- Compact Release Notes Summary + Details Link -->
+                                        <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                                CornerRadius="8" Padding="10,9" Margin="0,6,0,0"
+                                                Visibility="{Binding HasHomeReleaseSummary, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel>
+                                                <Grid Margin="0,0,0,6">
+                                                    <TextBlock Text="{Binding HomeReleaseHeaderText}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    <Button Content="{DynamicResource LinkDetails}" Command="{Binding OpenReleaseNotesModalCommand}"
+                                                            Style="{StaticResource LinkButton}" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <ItemsControl ItemsSource="{Binding HomeReleaseSummaryLines}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,0,0,4">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="12" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="•" Foreground="{DynamicResource TextMuted}" FontSize="11.5" />
+                                                                <TextBlock Grid.Column="1" Text="{Binding}" Foreground="{DynamicResource TextSecondary}"
+                                                                           FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
                                     </StackPanel>
                                 </Border>
 
@@ -1457,8 +1495,10 @@
                                            Foreground="{DynamicResource TextMuted}" FontSize="13" Margin="0,4,0,0" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Button Content="{DynamicResource BtnLaunchAdofai}" Command="{Binding LaunchGameCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" />
-                                <Button Content="{DynamicResource BtnStopGame}" Command="{Binding StopGameCommand}" Style="{StaticResource SecondaryButton}" />
+                                <Button Content="{DynamicResource BtnLaunchAdofai}" Command="{Binding LaunchGameCommand}" Style="{StaticResource PrimaryButton}"
+                                        Visibility="{Binding IsGameNotRunning, Converter={StaticResource BoolToVis}}" />
+                                <Button Content="{DynamicResource BtnStopGame}" Command="{Binding StopGameCommand}" Style="{StaticResource FireButton}"
+                                        Visibility="{Binding IsGameRunning, Converter={StaticResource BoolToVis}}" />
                             </StackPanel>
                         </Grid>
 
@@ -1575,16 +1615,26 @@
                     </ScrollViewer>
 
                     <!-- Floating Auto-Dismiss Status Toast & Progress Overlay -->
-                    <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,24,20" IsHitTestVisible="False">
-                        <Border Background="{DynamicResource ToastBg}" CornerRadius="10" Padding="14,10" MinWidth="280" Margin="0,0,0,8"
+                    <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,24,20">
+                        <Border Background="{DynamicResource ToastBg}" CornerRadius="10" Padding="14,10" MinWidth="280" MaxWidth="420" Margin="0,0,0,8"
+                                Cursor="Hand" MouseLeftButtonUp="ProgressOverlay_Click" ToolTip="{DynamicResource TipClickToDismiss}"
                                 Visibility="{Binding IsProgressVisible, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
-                                <TextBlock Text="{Binding ProgressLabel}" Foreground="{DynamicResource ToastFg}" FontSize="12" Margin="0,0,0,6" />
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding ProgressLabel}" Foreground="{DynamicResource ToastFg}" FontSize="12" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Column="1" Text="✕" Foreground="{DynamicResource ToastFg}" Opacity="0.65" FontSize="11"
+                                               VerticalAlignment="Top" Margin="10,1,0,0" />
+                                </Grid>
                                 <ProgressBar Height="5" Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" IsIndeterminate="{Binding IsProgressIndeterminate}" />
                             </StackPanel>
                         </Border>
 
                         <Border x:Name="StatusToast" Background="{DynamicResource ToastBg}" CornerRadius="10" Padding="16,10" MaxWidth="420"
+                                Cursor="Hand" MouseLeftButtonUp="StatusToast_Click" ToolTip="{DynamicResource TipClickToDismiss}"
                                 Opacity="0" Visibility="Collapsed">
                             <Border.RenderTransform>
                                 <TranslateTransform x:Name="StatusToastTranslate" Y="12" />
@@ -1638,6 +1688,132 @@
                                     Style="{StaticResource FireButton}" Padding="18,8" />
                         </StackPanel>
                     </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Full-Window In-App Release Notes & Update Modal Overlay -->
+            <Grid Grid.ColumnSpan="2" Visibility="{Binding IsReleaseModalOpen, Converter={StaticResource BoolToVis}}">
+                <!-- Dimmed Backdrop (click outside to close) -->
+                <Button Command="{Binding CloseReleaseModalCommand}" Focusable="False" Cursor="Arrow">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="#7A000000" />
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+
+                <!-- Release Notes Card -->
+                <Border Width="520" MinHeight="260" MaxHeight="520" Margin="24,36"
+                        Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderStrong}"
+                        BorderThickness="1" CornerRadius="14" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <DockPanel>
+                        <!-- Header -->
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                            <Grid Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border CornerRadius="6" Padding="8,3" Margin="0,0,8,0">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="#DCFCE7" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsReleaseModalUpdateAvailable}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource BadgeUpdateBg}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding ReleaseModalBadgeText}" FontSize="11" FontWeight="SemiBold">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#166534" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsReleaseModalUpdateAvailable}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource BadgeUpdateFg}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                    <Border Background="{DynamicResource BadgeNeutralBg}" CornerRadius="6" Padding="8,3">
+                                        <TextBlock Text="{Binding ReleaseModalVersionText}" Foreground="{DynamicResource BadgeNeutralFg}"
+                                                   FontFamily="Consolas" FontSize="11.5" FontWeight="SemiBold" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="{Binding ReleaseModalDateText}" Foreground="{DynamicResource TextMuted}"
+                                           FontFamily="Consolas" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                            <TextBlock Text="{Binding ReleaseModalTitle}" FontSize="18.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- Footer Actions -->
+                        <Grid DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                            <Button Content="{DynamicResource BtnOpenGitHub}" Command="{Binding OpenUrlCommand}" CommandParameter="{Binding ReleaseModalHtmlUrl}"
+                                    Visibility="{Binding HasReleaseModalHtmlUrl, Converter={StaticResource BoolToVis}}"
+                                    Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Padding="14,8" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="{Binding ReleaseModalCloseButtonText}" Command="{Binding CloseReleaseModalCommand}"
+                                        IsCancel="True" Style="{StaticResource SecondaryButton}" Padding="16,8" Margin="0,0,8,0" />
+                                <Button Content="{DynamicResource BtnApplyUpdate}" Command="{Binding ApplyUpdateFromModalCommand}"
+                                        Visibility="{Binding IsReleaseModalUpdateAvailable, Converter={StaticResource BoolToVis}}"
+                                        Style="{StaticResource PrimaryButton}" Padding="18,8" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Scrollable Changelog + Embedded Images -->
+                        <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                CornerRadius="10" Padding="14,12">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="False">
+                                <StackPanel Margin="0,0,6,0">
+                                    <TextBlock Text="{DynamicResource ReleaseNotesEmpty}" Foreground="{DynamicResource TextMuted}" FontSize="13"
+                                               Visibility="{Binding HasNoReleaseModalBlocks, Converter={StaticResource BoolToVis}}" />
+
+                                    <ItemsControl ItemsSource="{Binding ReleaseModalBlocks}" Visibility="{Binding HasReleaseModalBlocks, Converter={StaticResource BoolToVis}}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel>
+                                                    <!-- Heading Block -->
+                                                    <TextBlock Text="{Binding Text}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                               Margin="0,10,0,6" Visibility="{Binding IsHeading, Converter={StaticResource BoolToVis}}" />
+
+                                                    <!-- Bullet Block -->
+                                                    <Grid Margin="2,0,0,6" Visibility="{Binding IsBullet, Converter={StaticResource BoolToVis}}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="14" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="•" Foreground="{StaticResource AccentBlue}" FontWeight="Bold" FontSize="13" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Text}" Foreground="{DynamicResource TextSecondary}"
+                                                                   FontSize="13" LineHeight="20" TextWrapping="Wrap" />
+                                                    </Grid>
+
+                                                    <!-- Paragraph Text Block -->
+                                                    <TextBlock Text="{Binding Text}" Foreground="{DynamicResource TextSecondary}"
+                                                               FontSize="13" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,8"
+                                                               Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}" />
+
+                                                    <!-- Embedded Release Image Block -->
+                                                    <Button Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding ImageUrl}"
+                                                            Visibility="{Binding IsImage, Converter={StaticResource BoolToVis}}"
+                                                            Cursor="Hand" Padding="0" BorderThickness="0" Background="Transparent" Margin="0,6,0,10">
+                                                        <Button.Template>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderSubtle}"
+                                                                        BorderThickness="1" CornerRadius="8" Padding="4">
+                                                                    <Image Source="{Binding ImageUrl}" Stretch="Uniform" MaxHeight="220" />
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Button.Template>
+                                                    </Button>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </DockPanel>
                 </Border>
             </Grid>
         </Grid>

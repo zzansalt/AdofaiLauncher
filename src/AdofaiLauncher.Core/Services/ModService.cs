@@ -105,7 +105,7 @@ public sealed class ModService
             CoreStrings.T($"Found {results.Count} installed mods.", $"설치된 모드 {results.Count}개를 확인했습니다."));
     }
 
-    public Task<OperationResult<InstalledModRecord>> InstallModAsync(
+    public Task<OperationResult<IReadOnlyList<InstalledModRecord>>> InstallModAsync(
         string gamePath,
         ModCatalogItem item,
         bool isGameRunning,
@@ -113,7 +113,7 @@ public sealed class ModService
         CancellationToken cancellationToken = default)
         => InstallOrUpdateCoreAsync(gamePath, item, isUpdate: false, isGameRunning, progress, cancellationToken);
 
-    public Task<OperationResult<InstalledModRecord>> UpdateModAsync(
+    public Task<OperationResult<IReadOnlyList<InstalledModRecord>>> UpdateModAsync(
         string gamePath,
         ModCatalogItem item,
         bool isGameRunning,
@@ -121,7 +121,7 @@ public sealed class ModService
         CancellationToken cancellationToken = default)
         => InstallOrUpdateCoreAsync(gamePath, item, isUpdate: true, isGameRunning, progress, cancellationToken);
 
-    public async Task<OperationResult<InstalledModRecord>> InstallFromZipAsync(
+    public Task<OperationResult<IReadOnlyList<InstalledModRecord>>> InstallFromZipAsync(
         string gamePath,
         string zipPath,
         bool isGameRunning,
@@ -129,44 +129,22 @@ public sealed class ModService
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath))
-            return OperationResult<InstalledModRecord>.Fail(CoreStrings.T("Selected mod ZIP file was not found.", "선택한 모드 ZIP 파일을 찾을 수 없습니다."));
+            return Task.FromResult(OperationResult<IReadOnlyList<InstalledModRecord>>.Fail(
+                CoreStrings.T("Selected mod ZIP file was not found.", "선택한 모드 ZIP 파일을 찾을 수 없습니다.")));
 
         var fallbackName = Path.GetFileNameWithoutExtension(zipPath);
-        var stagingDir = Path.Combine(_paths.TempDirectory, $"mod-peek-{Guid.NewGuid():N}");
-        try
+        var item = new ModCatalogItem
         {
-            ZipSafety.ExtractZipSafely(zipPath, stagingDir);
-            var infoPath = Directory.GetFiles(stagingDir, "*", SearchOption.AllDirectories)
-                .FirstOrDefault(f => Path.GetFileName(f).Equals("Info.json", StringComparison.OrdinalIgnoreCase));
-            if (infoPath is null)
-                return OperationResult<InstalledModRecord>.Fail(CoreStrings.T("Info.json was not found inside the UMM mod ZIP.", "UMM 모드 ZIP 안에 Info.json 파일이 없습니다."));
+            Id = fallbackName,
+            Name = fallbackName,
+            Version = "1.0.0",
+            Author = string.Empty,
+            SourceName = CoreStrings.T("External ZIP", "외부 ZIP"),
+            SourceUrl = zipPath,
+            DownloadUrl = zipPath
+        };
 
-            var info = ReadUmmModInfo(infoPath);
-            var modId = FirstNonEmpty(info?.Id, fallbackName);
-            var item = new ModCatalogItem
-            {
-                Id = modId,
-                Name = FirstNonEmpty(info?.DisplayName, modId),
-                Version = FirstNonEmpty(info?.Version, "1.0.0"),
-                Author = FirstNonEmpty(info?.Author, CoreStrings.T("Unknown", "알 수 없음")),
-                SourceName = CoreStrings.T("External ZIP", "외부 ZIP"),
-                SourceUrl = FirstNonEmpty(info?.HomePage, info?.Repository, zipPath),
-                DownloadUrl = zipPath
-            };
-
-            var metadata = LoadMetadata();
-            var alreadyExists = metadata.Mods.Any(m => m.Id.Equals(modId, StringComparison.OrdinalIgnoreCase));
-            return await InstallOrUpdateCoreAsync(gamePath, item, isUpdate: alreadyExists, isGameRunning, progress, cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.Error("Mods", CoreStrings.T($"External mod ZIP install failed: {zipPath}", $"외부 모드 ZIP 설치 실패: {zipPath}"), ex);
-            return OperationResult<InstalledModRecord>.Fail(CoreStrings.T("Corrupted or unsafe mod ZIP archive.", "손상되었거나 안전하지 않은 모드 ZIP 파일입니다."), ex.Message);
-        }
-        finally
-        {
-            TryDeleteDirectory(stagingDir);
-        }
+        return InstallOrUpdateCoreAsync(gamePath, item, isUpdate: false, isGameRunning, progress, cancellationToken, allowOverwriteExisting: true);
     }
 
     public bool IsBridgeModInstalled(string gamePath)
@@ -185,8 +163,9 @@ public sealed class ModService
         string bridgeAssetsDirectory,
         bool isGameRunning)
     {
-        if (isGameRunning)
-            return OperationResult<InstalledModRecord>.Fail(CoreStrings.T("Cannot install Map Bridge mod while the game is running.", "게임이 실행 중일 때는 맵 연동 모드를 설치할 수 없습니다."));
+        var alreadyInstalled = IsBridgeModInstalled(gamePath);
+        if (isGameRunning && alreadyInstalled)
+            return OperationResult<InstalledModRecord>.Fail(CoreStrings.T("Cannot reinstall Map Bridge mod while the game is running.", "게임이 실행 중일 때는 이미 설치된 맵 연동 모드를 덮어쓸 수 없습니다."));
 
         var validation = _gamePathService.ValidateGamePath(gamePath);
         if (!validation.IsValid || validation.DataDirectoryPath is null)
@@ -231,7 +210,10 @@ public sealed class ModService
 
             UmmParamsStore.WriteEnabledState(validation.DataDirectoryPath, BridgeModId, true);
             _logger.Info("Mods", CoreStrings.T("Installed AdofaiLauncherBridge map mod.", "맵 바로 실행 연동 모드(AdofaiLauncherBridge)를 설치했습니다."));
-            return OperationResult<InstalledModRecord>.Ok(record, CoreStrings.T("Installed AdofaiLauncher Map Bridge mod.", "맵 바로 실행 연동 모드를 설치했습니다."));
+            var okMessage = isGameRunning
+                ? CoreStrings.T("Installed Map Bridge mod. Restart ADOFAI once to activate it.", "맵 연동 모드를 설치했습니다. 적용하려면 얼불춤을 한 번 재시작해 주세요.")
+                : CoreStrings.T("Installed AdofaiLauncher Map Bridge mod.", "맵 바로 실행 연동 모드를 설치했습니다.");
+            return OperationResult<InstalledModRecord>.Ok(record, okMessage);
         }
         catch (Exception ex)
         {
@@ -240,37 +222,41 @@ public sealed class ModService
         }
     }
 
-    private async Task<OperationResult<InstalledModRecord>> InstallOrUpdateCoreAsync(
+    private async Task<OperationResult<IReadOnlyList<InstalledModRecord>>> InstallOrUpdateCoreAsync(
         string gamePath,
         ModCatalogItem item,
         bool isUpdate,
         bool isGameRunning,
         IProgress<DownloadProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool allowOverwriteExisting = false)
     {
         if (isGameRunning)
-            return OperationResult<InstalledModRecord>.Fail(CoreStrings.T("Cannot install or update mods while the game is running.", "게임이 실행 중일 때는 모드를 설치하거나 업데이트할 수 없습니다."));
+            return OperationResult<IReadOnlyList<InstalledModRecord>>.Fail(CoreStrings.T("Cannot install or update mods while the game is running.", "게임이 실행 중일 때는 모드를 설치하거나 업데이트할 수 없습니다."));
 
         var validation = _gamePathService.ValidateGamePath(gamePath);
         if (!validation.IsValid || validation.DataDirectoryPath is null)
-            return OperationResult<InstalledModRecord>.Fail(validation.Message);
+            return OperationResult<IReadOnlyList<InstalledModRecord>>.Fail(validation.Message);
 
         if (string.IsNullOrWhiteSpace(item.Id) || string.IsNullOrWhiteSpace(item.DownloadUrl))
-            return OperationResult<InstalledModRecord>.Fail(CoreStrings.T("Mod ID or download URL is empty.", "모드 ID 또는 다운로드 주소가 비어 있습니다."));
+            return OperationResult<IReadOnlyList<InstalledModRecord>>.Fail(CoreStrings.T("Mod ID or download URL is empty.", "모드 ID 또는 다운로드 주소가 비어 있습니다."));
 
         var metadata = LoadMetadata();
-        var existingRecord = metadata.Mods.FirstOrDefault(m => m.Id.Equals(item.Id, StringComparison.OrdinalIgnoreCase));
         var gameModsDir = Path.Combine(validation.NormalizedPath, "Mods");
-        var existingFolder = existingRecord is not null
-            ? Path.Combine(gameModsDir, existingRecord.FolderName)
-            : Path.Combine(gameModsDir, LauncherPaths.SanitizeSegment(item.Id));
+        if (!allowOverwriteExisting)
+        {
+            var existingRecord = metadata.Mods.FirstOrDefault(m => m.Id.Equals(item.Id, StringComparison.OrdinalIgnoreCase));
+            var existingFolder = existingRecord is not null
+                ? Path.Combine(gameModsDir, existingRecord.FolderName)
+                : Path.Combine(gameModsDir, LauncherPaths.SanitizeSegment(item.Id));
 
-        var alreadyInstalled = existingRecord is not null || Directory.Exists(existingFolder);
-        if (!isUpdate && alreadyInstalled)
-            return OperationResult<InstalledModRecord>.Fail(CoreStrings.T($"'{item.Name}' is already installed. Use Update instead.", $"'{item.Name}' 모드는 이미 설치되어 있습니다. 업데이트 기능을 사용해 주세요."));
+            var alreadyInstalled = existingRecord is not null || Directory.Exists(existingFolder);
+            if (!isUpdate && alreadyInstalled)
+                return OperationResult<IReadOnlyList<InstalledModRecord>>.Fail(CoreStrings.T($"'{item.Name}' is already installed. Use Update instead.", $"'{item.Name}' 모드는 이미 설치되어 있습니다. 업데이트 기능을 사용해 주세요."));
 
-        if (isUpdate && !alreadyInstalled)
-            return OperationResult<InstalledModRecord>.Fail(CoreStrings.T($"'{item.Name}' is not installed and cannot be updated.", $"'{item.Name}' 모드가 설치되어 있지 않아 업데이트할 수 없습니다."));
+            if (isUpdate && !alreadyInstalled)
+                return OperationResult<IReadOnlyList<InstalledModRecord>>.Fail(CoreStrings.T($"'{item.Name}' is not installed and cannot be updated.", $"'{item.Name}' 모드가 설치되어 있지 않아 업데이트할 수 없습니다."));
+        }
 
         var operationName = isUpdate
             ? CoreStrings.T($"Update Mod: {item.Name}", $"모드 업데이트: {item.Name}")
@@ -297,81 +283,108 @@ public sealed class ModService
             progress?.Report(new DownloadProgress(operationName, 0, null, CoreStrings.T("Validating and extracting ZIP...", "ZIP 검증 및 압축 해제 중...")));
             ZipSafety.ExtractZipSafely(tempZip, extractDir);
 
-            var infoJsonPath = Directory.GetFiles(extractDir, "*", SearchOption.AllDirectories)
-                .FirstOrDefault(f => Path.GetFileName(f).Equals("Info.json", StringComparison.OrdinalIgnoreCase));
+            var modRoots = DiscoverModRoots(extractDir);
+            if (modRoots.Count == 0)
+                return OperationResult<IReadOnlyList<InstalledModRecord>>.Fail(CoreStrings.T("Info.json was not found in the UMM mod package.", "UMM 모드 패키지에서 Info.json을 찾을 수 없습니다."));
 
-            if (infoJsonPath is null)
-                return OperationResult<InstalledModRecord>.Fail(CoreStrings.T("Info.json was not found in the UMM mod package.", "UMM 모드 패키지에서 Info.json을 찾을 수 없습니다."));
+            var installedRecords = new List<InstalledModRecord>(modRoots.Count);
+            var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var isMultiModArchive = modRoots.Count > 1;
+            Directory.CreateDirectory(gameModsDir);
 
-            var modContentRoot = Path.GetDirectoryName(infoJsonPath)!;
-            var info = ReadUmmModInfo(infoJsonPath);
-            var resolvedId = FirstNonEmpty(info?.Id, item.Id);
-            var folderName = LauncherPaths.SanitizeSegment(resolvedId);
-
-            // Preserve user config files during update.
-            var preservedConfigs = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-            var targetGameModDir = Path.Combine(gameModsDir, folderName);
-            if (isUpdate && Directory.Exists(targetGameModDir))
+            foreach (var (modContentRoot, infoJsonPath) in modRoots)
             {
-                foreach (var cfgName in new[] { "Settings.xml", "Config.json", "settings.json" })
+                var info = ReadUmmModInfo(infoJsonPath);
+                var folderFallback = isMultiModArchive ? Path.GetFileName(modContentRoot) : item.Id;
+                var resolvedId = FirstNonEmpty(info?.Id, folderFallback, item.Id);
+                if (!seenIds.Add(resolvedId))
+                    continue;
+
+                var folderName = LauncherPaths.SanitizeSegment(resolvedId);
+                var targetGameModDir = Path.Combine(gameModsDir, folderName);
+                var modAlreadyExisted = Directory.Exists(targetGameModDir);
+
+                // Preserve user config files when updating or overwriting an existing mod folder.
+                var preservedConfigs = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+                if ((isUpdate || allowOverwriteExisting || modAlreadyExisted) && modAlreadyExisted)
                 {
-                    var cfgPath = Path.Combine(targetGameModDir, cfgName);
-                    if (File.Exists(cfgPath))
-                        preservedConfigs[cfgName] = await File.ReadAllBytesAsync(cfgPath, cancellationToken);
+                    foreach (var cfgName in new[] { "Settings.xml", "Config.json", "settings.json" })
+                    {
+                        var cfgPath = Path.Combine(targetGameModDir, cfgName);
+                        if (File.Exists(cfgPath))
+                            preservedConfigs[cfgName] = await File.ReadAllBytesAsync(cfgPath, cancellationToken);
+                    }
                 }
+
+                // 1. Update shared mod store first (single canonical binary store).
+                var storePath = _paths.GetModStorePath(resolvedId);
+                var storeStaging = $"{storePath}.{Guid.NewGuid():N}.staging";
+                ZipSafety.CopyDirectory(modContentRoot, storeStaging);
+                if (Directory.Exists(storePath))
+                    Directory.Delete(storePath, recursive: true);
+                Directory.Move(storeStaging, storePath);
+
+                // 2. Deploy into game's Mods folder with launcher-managed marker.
+                if (Directory.Exists(targetGameModDir))
+                    Directory.Delete(targetGameModDir, recursive: true);
+                ZipSafety.CopyDirectory(storePath, targetGameModDir);
+                File.WriteAllText(Path.Combine(targetGameModDir, ManagedMarkerFile), resolvedId);
+
+                foreach (var (cfgName, bytes) in preservedConfigs)
+                    await File.WriteAllBytesAsync(Path.Combine(targetGameModDir, cfgName), bytes, cancellationToken);
+
+                var record = new InstalledModRecord
+                {
+                    Id = resolvedId,
+                    FolderName = folderName,
+                    DisplayName = isMultiModArchive
+                        ? FirstNonEmpty(info?.DisplayName, resolvedId)
+                        : FirstNonEmpty(info?.DisplayName, item.Name, resolvedId),
+                    Version = FirstNonEmpty(info?.Version, item.Version, "1.0.0"),
+                    Author = isMultiModArchive
+                        ? FirstNonEmpty(info?.Author, item.Author, CoreStrings.T("Unknown", "알 수 없음"))
+                        : FirstNonEmpty(item.Author, info?.Author, CoreStrings.T("Unknown", "알 수 없음")),
+                    SourceName = FirstNonEmpty(item.SourceName, "Catalog"),
+                    SourceUrl = isMultiModArchive
+                        ? FirstNonEmpty(info?.HomePage, info?.Repository, item.SourceUrl, string.Empty)
+                        : FirstNonEmpty(item.SourceUrl, info?.HomePage, info?.Repository, string.Empty),
+                    DownloadUrl = item.DownloadUrl,
+                    InstalledAtUtc = DateTimeOffset.UtcNow
+                };
+
+                metadata.Mods.RemoveAll(m => m.Id.Equals(resolvedId, StringComparison.OrdinalIgnoreCase)
+                                          || (!isMultiModArchive && m.Id.Equals(item.Id, StringComparison.OrdinalIgnoreCase)));
+                metadata.Mods.Add(record);
+
+                if (!isUpdate && !modAlreadyExisted)
+                    UmmParamsStore.WriteEnabledState(validation.DataDirectoryPath, resolvedId, true);
+
+                installedRecords.Add(record);
+                _logger.Info("Mods", CoreStrings.T(
+                    $"{(isUpdate ? "Updated" : "Installed")} mod: {record.DisplayName} v{record.Version} (Author: {record.Author}, Source: {record.SourceName})",
+                    $"{operationName} 완료: {record.DisplayName} v{record.Version} (제작자: {record.Author}, 배포처: {record.SourceName})"));
             }
 
-            // 1. Update shared mod store first (single canonical binary store).
-            var storePath = _paths.GetModStorePath(resolvedId);
-            var storeStaging = $"{storePath}.{Guid.NewGuid():N}.staging";
-            ZipSafety.CopyDirectory(modContentRoot, storeStaging);
-            if (Directory.Exists(storePath))
-                Directory.Delete(storePath, recursive: true);
-            Directory.Move(storeStaging, storePath);
-
-            // 2. Deploy into game's Mods folder with launcher-managed marker.
-            Directory.CreateDirectory(gameModsDir);
-            if (Directory.Exists(targetGameModDir))
-                Directory.Delete(targetGameModDir, recursive: true);
-            ZipSafety.CopyDirectory(storePath, targetGameModDir);
-            File.WriteAllText(Path.Combine(targetGameModDir, ManagedMarkerFile), resolvedId);
-
-            foreach (var (cfgName, bytes) in preservedConfigs)
-                await File.WriteAllBytesAsync(Path.Combine(targetGameModDir, cfgName), bytes, cancellationToken);
-
-            var record = new InstalledModRecord
-            {
-                Id = resolvedId,
-                FolderName = folderName,
-                DisplayName = FirstNonEmpty(info?.DisplayName, item.Name, resolvedId),
-                Version = FirstNonEmpty(info?.Version, item.Version, "1.0.0"),
-                Author = FirstNonEmpty(item.Author, info?.Author, CoreStrings.T("Unknown", "알 수 없음")),
-                SourceName = FirstNonEmpty(item.SourceName, "Catalog"),
-                SourceUrl = FirstNonEmpty(item.SourceUrl, info?.HomePage, info?.Repository, string.Empty),
-                DownloadUrl = item.DownloadUrl,
-                InstalledAtUtc = DateTimeOffset.UtcNow
-            };
-
-            metadata.Mods.RemoveAll(m => m.Id.Equals(resolvedId, StringComparison.OrdinalIgnoreCase)
-                                      || m.Id.Equals(item.Id, StringComparison.OrdinalIgnoreCase));
-            metadata.Mods.Add(record);
             SaveMetadata(metadata);
 
-            if (!isUpdate)
-                UmmParamsStore.WriteEnabledState(validation.DataDirectoryPath, resolvedId, true);
+            if (installedRecords.Count == 1)
+            {
+                var single = installedRecords[0];
+                return OperationResult<IReadOnlyList<InstalledModRecord>>.Ok(installedRecords, CoreStrings.T(
+                    $"{(isUpdate ? "Updated" : "Installed")} {single.DisplayName} v{single.Version}.",
+                    $"{single.DisplayName} v{single.Version} {(isUpdate ? "업데이트" : "설치")} 완료"));
+            }
 
-            _logger.Info("Mods", CoreStrings.T(
-                $"{(isUpdate ? "Updated" : "Installed")} mod: {record.DisplayName} v{record.Version} (Author: {record.Author}, Source: {record.SourceName})",
-                $"{operationName} 완료: {record.DisplayName} v{record.Version} (제작자: {record.Author}, 배포처: {record.SourceName})"));
-            return OperationResult<InstalledModRecord>.Ok(record, CoreStrings.T(
-                $"{(isUpdate ? "Updated" : "Installed")} {record.DisplayName} v{record.Version}.",
-                $"{record.DisplayName} v{record.Version} {(isUpdate ? "업데이트" : "설치")} 완료"));
+            var joinedNames = string.Join(", ", installedRecords.Select(r => r.DisplayName));
+            return OperationResult<IReadOnlyList<InstalledModRecord>>.Ok(installedRecords, CoreStrings.T(
+                $"{(isUpdate ? "Updated" : "Installed")} {installedRecords.Count} mods ({joinedNames}).",
+                $"모드 {installedRecords.Count}개 {(isUpdate ? "업데이트" : "설치")} 완료 ({joinedNames})"));
         }
         catch (Exception ex)
         {
             _logger.Error("Mods", CoreStrings.T($"{operationName} failed", $"{operationName} 실패"), ex);
             progress?.Report(new DownloadProgress(operationName, 0, null, $"Error: {ex.Message}", IsError: true));
-            return OperationResult<InstalledModRecord>.Fail(CoreStrings.T($"{operationName} failed.", $"{operationName}에 실패했습니다."), ex.Message);
+            return OperationResult<IReadOnlyList<InstalledModRecord>>.Fail(CoreStrings.T($"{operationName} failed.", $"{operationName}에 실패했습니다."), ex.Message);
         }
         finally
         {
@@ -446,6 +459,69 @@ public sealed class ModService
             _logger.Error("Mods", CoreStrings.T($"Failed to delete mod: {modId}", $"모드 삭제 실패: {modId}"), ex);
             return OperationResult.Fail(CoreStrings.T("Failed to delete mod.", "모드 삭제 중 오류가 발생했습니다."), ex.Message);
         }
+    }
+
+    private static List<(string RootDir, string InfoJsonPath)> DiscoverModRoots(string extractDir)
+    {
+        var roots = FindTopLevelInfoJsonRoots(extractDir);
+        if (roots.Count > 0)
+            return roots;
+
+        // Support a bundle ZIP that contains one or more nested mod ZIP files (1 level deep).
+        var nestedZips = Directory.GetFiles(extractDir, "*.zip", SearchOption.AllDirectories)
+            .Where(f => !IsMacOsMetadataPath(extractDir, f))
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (nestedZips.Count == 0)
+            return roots;
+
+        var nestedBase = Path.Combine(extractDir, "__nested_mods");
+        var idx = 0;
+        foreach (var nestedZip in nestedZips)
+        {
+            var subOut = Path.Combine(nestedBase, $"pack-{idx++}");
+            ZipSafety.ExtractZipSafely(nestedZip, subOut);
+            roots.AddRange(FindTopLevelInfoJsonRoots(subOut));
+        }
+
+        return roots;
+    }
+
+    private static List<(string RootDir, string InfoJsonPath)> FindTopLevelInfoJsonRoots(string baseDir)
+    {
+        var candidates = Directory.GetFiles(baseDir, "*", SearchOption.AllDirectories)
+            .Where(f => Path.GetFileName(f).Equals("Info.json", StringComparison.OrdinalIgnoreCase))
+            .Where(f => !IsMacOsMetadataPath(baseDir, f))
+            .Select(f => (RootDir: Path.GetFullPath(Path.GetDirectoryName(f)!), InfoJsonPath: f))
+            .OrderBy(x => x.RootDir.Length)
+            .ThenBy(x => x.RootDir, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var accepted = new List<(string RootDir, string InfoJsonPath)>();
+        foreach (var candidate in candidates)
+        {
+            var isInsideAccepted = accepted.Any(a =>
+            {
+                var prefix = a.RootDir.EndsWith(Path.DirectorySeparatorChar)
+                    ? a.RootDir
+                    : a.RootDir + Path.DirectorySeparatorChar;
+                return candidate.RootDir.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    || candidate.RootDir.Equals(a.RootDir, StringComparison.OrdinalIgnoreCase);
+            });
+
+            if (!isInsideAccepted)
+                accepted.Add(candidate);
+        }
+
+        return accepted;
+    }
+
+    private static bool IsMacOsMetadataPath(string rootDir, string filePath)
+    {
+        var relative = Path.GetRelativePath(rootDir, filePath);
+        var segments = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return segments.Any(s => s.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase) || s.StartsWith("._", StringComparison.Ordinal));
     }
 
     private static string? FindInfoJson(string modDirectory)

@@ -15,6 +15,7 @@
     <sys:String x:Key="TipMinimize">Minimize</sys:String>
     <sys:String x:Key="TipMaxRestore">Maximize / Restore</sys:String>
     <sys:String x:Key="TipClose">Close</sys:String>
+    <sys:String x:Key="TipClickToDismiss">Click to dismiss</sys:String>
     <sys:String x:Key="BtnDismiss">Dismiss</sys:String>
 
     <!-- Home -->
@@ -91,7 +92,7 @@
     <!-- Maps -->
     <sys:String x:Key="MapsTitle">Maps</sys:String>
     <sys:String x:Key="MapsSubtitle">Search and install TUF levels, import external ZIPs, manage favorites, and launch maps directly</sys:String>
-    <sys:String x:Key="BtnImportMapZip">+ Import Map ZIP</sys:String>
+    <sys:String x:Key="BtnImportMapZip">+ Import ZIP / ADOZIP</sys:String>
     <sys:String x:Key="TufSearchTitle">Search TUF Maps</sys:String>
     <sys:String x:Key="TufSearchPlaceholder">Search by song, artist, or charter</sys:String>
     <sys:String x:Key="BtnSearch">Search</sys:String>
@@ -108,6 +109,7 @@
     <sys:String x:Key="BtnOpeningMap">Opening...</sys:String>
     <sys:String x:Key="SortNewest">Newest</sys:String>
     <sys:String x:Key="SortLikes">Most Liked</sys:String>
+    <sys:String x:Key="SortDownloads">Most Downloaded</sys:String>
     <sys:String x:Key="SortClears">Most Cleared</sys:String>
     <sys:String x:Key="SortDiffDesc">Hardest First</sys:String>
     <sys:String x:Key="SortDiffAsc">Easiest First</sys:String>
@@ -194,10 +196,16 @@
     <sys:String x:Key="ConfirmDeleteMapBody">Are you sure you want to delete '{0}'?</sys:String>
     <sys:String x:Key="ConfirmDeleteInstanceTitle">Delete Instance</sys:String>
     <sys:String x:Key="ConfirmDeleteInstanceBody">Are you sure you want to delete '{0}'?&#10;Other instances and original game files will not be affected.</sys:String>
-    <sys:String x:Key="ConfirmBridgeTitle">Install Map Bridge Mod</sys:String>
-    <sys:String x:Key="ConfirmBridgeBody">To open maps directly inside ADOFAI, 'AdofaiLauncher Map Bridge' needs to be installed.&#10;Install it now and launch the map?</sys:String>
     <sys:String x:Key="UpdatePopupTitle">Update Available</sys:String>
     <sys:String x:Key="UpdatePopupBody">A new version (v{0}) is available.&#10;Download and restart the launcher now?</sys:String>
+    <sys:String x:Key="WhatsNewBadge">What's New</sys:String>
+    <sys:String x:Key="HomeReleaseNotesHeaderFormat">What's New in v{0}</sys:String>
+    <sys:String x:Key="HomeReleaseNewHeaderFormat">New in v{0}</sys:String>
+    <sys:String x:Key="LinkDetails">Details</sys:String>
+    <sys:String x:Key="BtnOpenGitHub">Open on GitHub</sys:String>
+    <sys:String x:Key="BtnLater">Later</sys:String>
+    <sys:String x:Key="BtnClose">Close</sys:String>
+    <sys:String x:Key="ReleaseNotesEmpty">No detailed release notes were written for this release.</sys:String>
     <sys:String x:Key="ThemeSwitchFormat">Switch Theme ({0})</sys:String>
     <sys:String x:Key="ToastSettingsSaved">Settings saved</sys:String>
     <sys:String x:Key="ToastLanguageChanged">Language changed to English</sys:String>

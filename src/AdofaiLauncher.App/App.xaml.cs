@@ -65,6 +65,7 @@ public partial class App : Application
         var devService = new DevEnvironmentService(gamePathService, gameProcessService, logger);
         var backupService = new BackupService(paths, logger);
         var updateService = new UpdateService(logger);
+        IGitHubReleaseProvider releaseProvider = new GitHubReleaseProvider(_httpClient);
 
         var viewModel = new MainViewModel(
             paths,
@@ -81,6 +82,7 @@ public partial class App : Application
             devService,
             backupService,
             updateService,
+            releaseProvider,
             ApplyTheme,
             ApplyLanguage);
 

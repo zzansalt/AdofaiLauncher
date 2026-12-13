@@ -43,6 +43,9 @@ public partial class MainWindow : Window
     private void ShowErrorBanner(string _)
     {
         _errorTimer.Stop();
+        _errorTimer.Interval = _attachedVm?.HasErrorBannerAction == true
+            ? TimeSpan.FromSeconds(12)
+            : TimeSpan.FromSeconds(4.5);
         ErrorBanner.BeginAnimation(OpacityProperty, null);
         ErrorBanner.Opacity = 1;
         _errorTimer.Start();
@@ -57,8 +60,12 @@ public partial class MainWindow : Window
         };
         fadeOut.Completed += (_, _) =>
         {
-            if (_attachedVm is not null)
+            if (ErrorBanner.Opacity < 0.05 && _attachedVm is not null)
+            {
                 _attachedVm.ErrorMessage = string.Empty;
+                _attachedVm.ShowInstallBridgeInErrorBanner = false;
+                _attachedVm.ShowInstallUmmInErrorBanner = false;
+            }
             ErrorBanner.BeginAnimation(OpacityProperty, null);
             ErrorBanner.Opacity = 1;
         };
@@ -107,6 +114,12 @@ public partial class MainWindow : Window
         StatusToast.BeginAnimation(OpacityProperty, fadeOut);
         StatusToastTranslate.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, slideDown);
     }
+
+    private void ProgressOverlay_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) =>
+        _attachedVm?.DismissProgress();
+
+    private void StatusToast_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) =>
+        HideToast();
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) =>
         WindowState = WindowState.Minimized;

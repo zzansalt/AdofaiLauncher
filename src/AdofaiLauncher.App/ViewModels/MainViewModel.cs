@@ -65,6 +65,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly InstanceService _instanceService;
     private readonly BackupService _backupService;
     private readonly UpdateService _updateService;
+    private readonly IGitHubReleaseProvider _releaseProvider;
     private readonly Action<bool> _applyTheme;
     private readonly Action<string> _applyLanguage;
 
@@ -86,7 +87,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     private string _statusMessage = string.Empty;
     private string _errorMessage = string.Empty;
+    private bool _showInstallBridgeInErrorBanner;
+    private bool _showInstallUmmInErrorBanner;
     private bool _isProgressVisible;
+    private int _progressSessionId;
     private bool _isProgressIndeterminate;
     private double _progressPercent;
     private string _progressLabel = string.Empty;
@@ -154,6 +158,16 @@ public sealed partial class MainViewModel : ObservableObject
     private string _confirmModalConfirmText = string.Empty;
     private Action? _pendingConfirmAction;
 
+    private GitHubReleaseNotes? _latestReleaseNotes;
+    private bool _isReleaseModalOpen;
+    private bool _isReleaseModalUpdateAvailable;
+    private string _releaseModalBadgeText = string.Empty;
+    private string _releaseModalVersionText = string.Empty;
+    private string _releaseModalDateText = string.Empty;
+    private string _releaseModalTitle = string.Empty;
+    private string _releaseModalHtmlUrl = string.Empty;
+    private string _homeReleaseHeaderText = string.Empty;
+
     private InstanceConfig? _selectedInstance;
     private string _instanceSearchQuery = string.Empty;
     private string _editInstanceName = string.Empty;
@@ -186,6 +200,7 @@ public sealed partial class MainViewModel : ObservableObject
         DevEnvironmentService _,
         BackupService backupService,
         UpdateService updateService,
+        IGitHubReleaseProvider releaseProvider,
         Action<bool> applyTheme,
         Action<string> applyLanguage)
     {
@@ -202,6 +217,7 @@ public sealed partial class MainViewModel : ObservableObject
         _instanceService = instanceService;
         _backupService = backupService;
         _updateService = updateService;
+        _releaseProvider = releaseProvider;
         _applyTheme = applyTheme;
         _applyLanguage = applyLanguage;
 
@@ -272,9 +288,12 @@ public sealed partial class MainViewModel : ObservableObject
         ApplyUpdateCommand = new AsyncRelayCommand(ApplyUpdateAsync);
         OpenLogsFolderCommand = new RelayCommand(OpenLogsFolder);
         RefreshLogsCommand = new RelayCommand(RefreshLogs);
-        DismissErrorCommand = new RelayCommand(() => ErrorMessage = string.Empty);
+        DismissErrorCommand = new RelayCommand(ClearError);
         ConfirmModalAcceptCommand = new RelayCommand(AcceptConfirmModal);
         ConfirmModalCancelCommand = new RelayCommand(CancelConfirmModal);
+        OpenReleaseNotesModalCommand = new RelayCommand(OpenCurrentReleaseNotesModal);
+        CloseReleaseModalCommand = new RelayCommand(() => IsReleaseModalOpen = false);
+        ApplyUpdateFromModalCommand = new AsyncRelayCommand(ApplyUpdateFromModalAsync);
 
         _gameProcessService.RunningStateChanged += running =>
             RunOnUi(() =>
@@ -312,6 +331,8 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<InstanceModItemVm> SelectedInstanceMods { get; } = [];
     public ObservableCollection<string> LogLines { get; } = [];
     public ObservableCollection<ActivityLogItem> RecentActivityLogs { get; } = [];
+    public ObservableCollection<string> HomeReleaseSummaryLines { get; } = [];
+    public ObservableCollection<ReleaseNoteBlock> ReleaseModalBlocks { get; } = [];
 
     public ObservableCollection<SortOptionItem> SortOptions { get; } = [];
 
@@ -401,10 +422,14 @@ public sealed partial class MainViewModel : ObservableObject
         set
         {
             if (SetProperty(ref _isGameRunning, value))
+            {
+                RaisePropertyChanged(nameof(IsGameNotRunning));
                 RaisePropertyChanged(nameof(GameStatusDetailText));
+            }
         }
     }
 
+    public bool IsGameNotRunning => !IsGameRunning;
     public string GameStatusDetailText => IsGameRunning ? Loc.Get("GameStatusRunning") : Loc.Get("GameStatusIdle");
 
     public string ModLoaderStatusText { get => _modLoaderStatusText; set => SetProperty(ref _modLoaderStatusText, value); }
@@ -447,8 +472,28 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
+    public bool ShowInstallBridgeInErrorBanner
+    {
+        get => _showInstallBridgeInErrorBanner;
+        set => SetProperty(ref _showInstallBridgeInErrorBanner, value);
+    }
+    public bool ShowInstallUmmInErrorBanner
+    {
+        get => _showInstallUmmInErrorBanner;
+        set => SetProperty(ref _showInstallUmmInErrorBanner, value);
+    }
+    public bool HasErrorBannerAction => ShowInstallBridgeInErrorBanner || ShowInstallUmmInErrorBanner;
 
-    public bool IsProgressVisible { get => _isProgressVisible; set => SetProperty(ref _isProgressVisible, value); }
+    public bool IsProgressVisible
+    {
+        get => _isProgressVisible;
+        set
+        {
+            if (!value)
+                Interlocked.Increment(ref _progressSessionId);
+            SetProperty(ref _isProgressVisible, value);
+        }
+    }
     public bool IsProgressIndeterminate { get => _isProgressIndeterminate; set => SetProperty(ref _isProgressIndeterminate, value); }
     public double ProgressPercent { get => _progressPercent; set => SetProperty(ref _progressPercent, value); }
     public string ProgressLabel { get => _progressLabel; set => SetProperty(ref _progressLabel, value); }
@@ -941,6 +986,36 @@ public sealed partial class MainViewModel : ObservableObject
     public RelayCommand DismissErrorCommand { get; }
     public RelayCommand ConfirmModalAcceptCommand { get; }
     public RelayCommand ConfirmModalCancelCommand { get; }
+    public RelayCommand OpenReleaseNotesModalCommand { get; }
+    public RelayCommand CloseReleaseModalCommand { get; }
+    public AsyncRelayCommand ApplyUpdateFromModalCommand { get; }
+
+    public bool IsReleaseModalOpen { get => _isReleaseModalOpen; set => SetProperty(ref _isReleaseModalOpen, value); }
+    public bool IsReleaseModalUpdateAvailable
+    {
+        get => _isReleaseModalUpdateAvailable;
+        set
+        {
+            if (SetProperty(ref _isReleaseModalUpdateAvailable, value))
+                RaisePropertyChanged(nameof(ReleaseModalCloseButtonText));
+        }
+    }
+    public string ReleaseModalBadgeText { get => _releaseModalBadgeText; set => SetProperty(ref _releaseModalBadgeText, value); }
+    public string ReleaseModalVersionText { get => _releaseModalVersionText; set => SetProperty(ref _releaseModalVersionText, value); }
+    public string ReleaseModalDateText { get => _releaseModalDateText; set => SetProperty(ref _releaseModalDateText, value); }
+    public string ReleaseModalTitle { get => _releaseModalTitle; set => SetProperty(ref _releaseModalTitle, value); }
+    public string ReleaseModalHtmlUrl
+    {
+        get => _releaseModalHtmlUrl;
+        set { if (SetProperty(ref _releaseModalHtmlUrl, value)) RaisePropertyChanged(nameof(HasReleaseModalHtmlUrl)); }
+    }
+    public bool HasReleaseModalHtmlUrl => !string.IsNullOrWhiteSpace(ReleaseModalHtmlUrl);
+    public bool HasReleaseModalBlocks => ReleaseModalBlocks.Count > 0;
+    public bool HasNoReleaseModalBlocks => ReleaseModalBlocks.Count == 0;
+    public string ReleaseModalCloseButtonText => IsReleaseModalUpdateAvailable ? Loc.Get("BtnLater") : Loc.Get("BtnClose");
+
+    public string HomeReleaseHeaderText { get => _homeReleaseHeaderText; set => SetProperty(ref _homeReleaseHeaderText, value); }
+    public bool HasHomeReleaseSummary => HomeReleaseSummaryLines.Count > 0 || _latestReleaseNotes is not null;
 
     public bool IsConfirmModalOpen { get => _isConfirmModalOpen; set => SetProperty(ref _isConfirmModalOpen, value); }
     public string ConfirmModalTitle { get => _confirmModalTitle; set => SetProperty(ref _confirmModalTitle, value); }
@@ -949,7 +1024,17 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void InitializeState()
     {
+        var settingsExisted = File.Exists(_paths.SettingsFile);
+        var justUpdated = settingsExisted &&
+                          !string.Equals(_settings.LastSeenAppVersion, AppVersion, StringComparison.OrdinalIgnoreCase);
+
         LoadFromSettings(_settings);
+
+        if (!string.Equals(_settings.LastSeenAppVersion, AppVersion, StringComparison.OrdinalIgnoreCase))
+        {
+            _settings.LastSeenAppVersion = AppVersion;
+            _settingsService.Save(_settings);
+        }
 
         var defaultInstance = _instanceService.EnsureDefaultInstance();
         if (string.IsNullOrWhiteSpace(_settings.ActiveInstanceId))
@@ -979,7 +1064,7 @@ public sealed partial class MainViewModel : ObservableObject
         _initializing = false;
 
         _ = RefreshModsAndCatalogAsync();
-        _ = CheckUpdatesOnStartupAsync();
+        _ = CheckUpdatesAndReleaseNotesOnStartupAsync(justUpdated);
     }
 
     private void RebuildSortOptions()
@@ -987,6 +1072,7 @@ public sealed partial class MainViewModel : ObservableObject
         var currentVal = _selectedTufSort?.Value ?? "LIKES_DESC";
         SortOptions.Clear();
         SortOptions.Add(new SortOptionItem("LIKES_DESC", Loc.Get("SortLikes")));
+        SortOptions.Add(new SortOptionItem("DOWNLOADS_DESC", Loc.Get("SortDownloads")));
         SortOptions.Add(new SortOptionItem("RECENT_DESC", Loc.Get("SortNewest")));
         SortOptions.Add(new SortOptionItem("CLEARS_DESC", Loc.Get("SortClears")));
         SortOptions.Add(new SortOptionItem("DIFF_DESC", Loc.Get("SortDiffDesc")));
@@ -1022,35 +1108,117 @@ public sealed partial class MainViewModel : ObservableObject
         RaisePropertyChanged(nameof(ModPageLabel));
         RaisePropertyChanged(nameof(ModDetailToggleLabel));
         RaisePropertyChanged(nameof(PlayMapButtonText));
+        RaisePropertyChanged(nameof(ReleaseModalCloseButtonText));
+        RefreshHomeReleaseHeader();
         if (!CanApplyUpdate)
             UpdateStatusText = CurrentVersionDisplay;
     }
 
-    private async Task CheckUpdatesOnStartupAsync()
+    private async Task CheckUpdatesAndReleaseNotesOnStartupAsync(bool justUpdated)
     {
-        if (string.IsNullOrWhiteSpace(UpdateRepoUrl))
-            return;
+        var updateRes = await _updateService.CheckForUpdatesAsync(UpdateRepoUrl);
+        var hasUpdate = updateRes.Success && updateRes.Data is { IsUpdateAvailable: true, UpdateInfo: not null };
 
-        var res = await _updateService.CheckForUpdatesAsync(UpdateRepoUrl);
-        if (!res.Success || res.Data is not { IsUpdateAvailable: true, UpdateInfo: not null })
+        if (hasUpdate && updateRes.Data is not null)
+        {
+            var targetVer = updateRes.Data.TargetVersion;
+            var notesRes = await _releaseProvider.FetchReleaseNotesAsync(UpdateRepoUrl, targetVer);
+
+            RunOnUi(() =>
+            {
+                UpdateStatusText = updateRes.Data.Message;
+                _pendingUpdateInfo = updateRes.Data.UpdateInfo;
+                CanApplyUpdate = true;
+
+                var notes = notesRes.Success && notesRes.Data is not null
+                    ? notesRes.Data
+                    : BuildFallbackReleaseNotes(targetVer ?? string.Empty, updateRes.Data.Message);
+
+                SetHomeReleaseNotes(notes, isNewUpdate: true);
+                ShowReleaseModal(notes, isUpdateAvailable: true, currentVersion: updateRes.Data.CurrentVersion);
+            });
+            return;
+        }
+
+        // No newer installable update: load release notes for current version (or latest) for Home card & post-update popup.
+        var currentNotesRes = await _releaseProvider.FetchReleaseNotesAsync(UpdateRepoUrl, AppVersion);
+        if (!currentNotesRes.Success || currentNotesRes.Data is null)
             return;
 
         RunOnUi(() =>
         {
-            UpdateStatusText = res.Data.Message;
-            _pendingUpdateInfo = res.Data.UpdateInfo;
-            CanApplyUpdate = true;
-
-            var choice = MessageBox.Show(
-                Loc.Format("UpdatePopupBody", res.Data.TargetVersion ?? string.Empty),
-                Loc.Get("UpdatePopupTitle"),
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Information);
-
-            if (choice == MessageBoxResult.Yes)
-                _ = ApplyUpdateAsync();
+            SetHomeReleaseNotes(currentNotesRes.Data, isNewUpdate: false);
+            if (justUpdated)
+                ShowReleaseModal(currentNotesRes.Data, isUpdateAvailable: false, currentVersion: AppVersion);
         });
     }
+
+    private void SetHomeReleaseNotes(GitHubReleaseNotes notes, bool isNewUpdate)
+    {
+        _latestReleaseNotes = notes;
+        HomeReleaseSummaryLines.Clear();
+        foreach (var line in notes.SummaryLines)
+            HomeReleaseSummaryLines.Add(line);
+
+        HomeReleaseHeaderText = isNewUpdate
+            ? Loc.Format("HomeReleaseNewHeaderFormat", notes.Version)
+            : Loc.Format("HomeReleaseNotesHeaderFormat", notes.Version);
+        RaisePropertyChanged(nameof(HasHomeReleaseSummary));
+    }
+
+    private void RefreshHomeReleaseHeader()
+    {
+        if (_latestReleaseNotes is null)
+            return;
+        HomeReleaseHeaderText = CanApplyUpdate
+            ? Loc.Format("HomeReleaseNewHeaderFormat", _latestReleaseNotes.Version)
+            : Loc.Format("HomeReleaseNotesHeaderFormat", _latestReleaseNotes.Version);
+    }
+
+    private void OpenCurrentReleaseNotesModal()
+    {
+        if (_latestReleaseNotes is null)
+            return;
+
+        ShowReleaseModal(_latestReleaseNotes, isUpdateAvailable: CanApplyUpdate, currentVersion: AppVersion);
+    }
+
+    private void ShowReleaseModal(GitHubReleaseNotes notes, bool isUpdateAvailable, string currentVersion)
+    {
+        IsReleaseModalUpdateAvailable = isUpdateAvailable;
+        ReleaseModalBadgeText = isUpdateAvailable ? Loc.Get("UpdateAvailableBadge") : Loc.Get("WhatsNewBadge");
+        ReleaseModalVersionText = isUpdateAvailable && !string.IsNullOrWhiteSpace(notes.Version)
+            ? $"v{currentVersion} → v{notes.Version}"
+            : $"v{notes.Version}";
+        ReleaseModalDateText = notes.PublishedAtUtc is { } dt ? dt.ToLocalTime().ToString("yyyy-MM-dd") : string.Empty;
+        ReleaseModalTitle = notes.Title;
+        ReleaseModalHtmlUrl = notes.HtmlUrl;
+
+        ReleaseModalBlocks.Clear();
+        foreach (var block in notes.Blocks)
+            ReleaseModalBlocks.Add(block);
+
+        RaisePropertyChanged(nameof(HasReleaseModalBlocks));
+        RaisePropertyChanged(nameof(HasNoReleaseModalBlocks));
+        IsReleaseModalOpen = true;
+    }
+
+    private async Task ApplyUpdateFromModalAsync()
+    {
+        IsReleaseModalOpen = false;
+        await ApplyUpdateAsync();
+    }
+
+    private GitHubReleaseNotes BuildFallbackReleaseNotes(string targetVersion, string message) =>
+        new()
+        {
+            TagName = $"v{targetVersion}",
+            Version = targetVersion,
+            Title = $"AdofaiLauncher v{targetVersion}",
+            HtmlUrl = $"{(string.IsNullOrWhiteSpace(UpdateRepoUrl) ? LauncherSettings.DefaultUpdateRepositoryUrl : UpdateRepoUrl.Trim()).TrimEnd('/')}/releases/tag/v{targetVersion}",
+            Blocks = [new ReleaseNoteBlock(ReleaseNoteBlockKind.Text, message)],
+            SummaryLines = [message]
+        };
 
     private void LoadFromSettings(LauncherSettings settings)
     {
@@ -1400,7 +1568,10 @@ public sealed partial class MainViewModel : ObservableObject
             }
 
             if (!string.IsNullOrWhiteSpace(_settings.ActiveInstanceId))
-                _instanceService.SyncModIntoInstance(_settings.ActiveInstanceId, res.Data, enabled: true);
+            {
+                foreach (var installed in res.Data)
+                    _instanceService.SyncModIntoInstance(_settings.ActiveInstanceId, installed, enabled: true);
+            }
 
             RefreshInstalledModsList();
             RefreshInstances();
@@ -1435,7 +1606,10 @@ public sealed partial class MainViewModel : ObservableObject
             }
 
             if (!string.IsNullOrWhiteSpace(_settings.ActiveInstanceId))
-                _instanceService.SyncModIntoInstance(_settings.ActiveInstanceId, res.Data, enabled: true);
+            {
+                foreach (var installed in res.Data)
+                    _instanceService.SyncModIntoInstance(_settings.ActiveInstanceId, installed, enabled: true);
+            }
 
             RefreshInstalledModsList();
             RefreshInstances();
@@ -1596,8 +1770,10 @@ public sealed partial class MainViewModel : ObservableObject
         ClearError();
         var dialog = new OpenFileDialog
         {
-            Title = CoreStrings.T("Select External ADOFAI Map ZIP File", "외부 얼불춤 맵 ZIP 파일 선택"),
-            Filter = CoreStrings.T("ZIP Files (*.zip)|*.zip", "ZIP 파일 (*.zip)|*.zip")
+            Title = CoreStrings.T("Select External ADOFAI Map File (.zip / .adozip)", "외부 얼불춤 맵 파일 선택 (.zip / .adozip)"),
+            Filter = CoreStrings.T(
+                "ADOFAI Map Archives (*.zip;*.adozip;*.adofaizip)|*.zip;*.adozip;*.adofaizip|ZIP Files (*.zip)|*.zip|ADOZIP Files (*.adozip;*.adofaizip)|*.adozip;*.adofaizip",
+                "얼불춤 맵 파일 (*.zip;*.adozip;*.adofaizip)|*.zip;*.adozip;*.adofaizip|ZIP 파일 (*.zip)|*.zip|ADOZIP 파일 (*.adozip;*.adofaizip)|*.adozip;*.adofaizip")
         };
 
         if (dialog.ShowDialog() != true)
@@ -1831,6 +2007,40 @@ public sealed partial class MainViewModel : ObservableObject
 
         ClearError();
 
+        var pathCheck = _gamePathService.ValidateGamePath(GamePath);
+        if (!pathCheck.IsValid)
+        {
+            SetError(pathCheck.Message);
+            return;
+        }
+
+        RefreshLoaderStatus();
+        var wasRunning = _gameProcessService.IsGameRunning;
+        if (!IsBridgeModInstalled)
+        {
+            if (!IsUmmInstalled)
+            {
+                SetError(
+                    CoreStrings.T(
+                        "UMM and Map Bridge mod are required to open maps directly in ADOFAI.",
+                        "맵을 게임에서 바로 열려면 UMM과 '맵 연동 모드'가 필요합니다."),
+                    showInstallUmmAction: true);
+            }
+            else
+            {
+                var msg = wasRunning
+                    ? CoreStrings.T(
+                        "Game is already running. Install Map Bridge mod to open maps directly while running.",
+                        "게임이 이미 실행 중입니다. 실행 중인 게임에서 맵을 바로 열려면 '맵 연동 모드'를 설치해 주세요.")
+                    : CoreStrings.T(
+                        "Map Bridge mod is not installed. Install it to open maps directly in ADOFAI.",
+                        "맵 연동 모드가 설치되어 있지 않습니다. 맵을 게임에서 바로 열려면 '맵 연동 모드'를 설치해 주세요.");
+                SetError(msg, showInstallBridgeAction: true);
+            }
+
+            return;
+        }
+
         var charts = _mapService.GetMapChartFiles(map);
         if (charts.Count == 0)
         {
@@ -1858,31 +2068,19 @@ public sealed partial class MainViewModel : ObservableObject
 
         try
         {
-            var wasRunning = _gameProcessService.IsGameRunning;
+            wasRunning = _gameProcessService.IsGameRunning;
 
             // Auto-refresh bundled bridge DLL when game is stopped so bridge updates apply without manual reinstall.
-            IsBridgeModInstalled = _modService.IsBridgeModInstalled(GamePath);
-            if (IsBridgeModInstalled && !wasRunning)
+            if (!wasRunning)
             {
                 var bridgeDir = Path.Combine(AppContext.BaseDirectory, "Resources", "BridgeMod");
                 _ = _modService.InstallBridgeMod(GamePath, bridgeDir, isGameRunning: false);
-            }
-            else if (IsUmmInstalled && !IsBridgeModInstalled && !wasRunning)
-            {
-                var installChoice = MessageBox.Show(
-                    Loc.Get("ConfirmBridgeBody"),
-                    Loc.Get("ConfirmBridgeTitle"),
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question);
-
-                if (installChoice == MessageBoxResult.Yes)
-                    InstallBridgeMod();
             }
 
             var res = _mapService.LaunchMap(map.Id, GamePath, MapLaunchArgsTemplate, chosenRelativePath, IsBridgeModInstalled);
             if (!res.Success || res.Data is null)
             {
-                SetError(res.Message, res.ErrorDetail);
+                SetError(res.Message, res.ErrorDetail, showInstallBridgeAction: !IsBridgeModInstalled);
                 return;
             }
 
@@ -2269,6 +2467,19 @@ public sealed partial class MainViewModel : ObservableObject
         _pendingUpdateInfo = res.Data.UpdateInfo;
         CanApplyUpdate = res.Data.IsUpdateAvailable && _pendingUpdateInfo is not null;
         NotifyStatus(res.Data.Message);
+
+        var targetVer = res.Data.IsUpdateAvailable ? res.Data.TargetVersion : AppVersion;
+        var notesRes = await _releaseProvider.FetchReleaseNotesAsync(UpdateRepoUrl, targetVer);
+        var notes = notesRes.Success && notesRes.Data is not null
+            ? notesRes.Data
+            : (res.Data.IsUpdateAvailable ? BuildFallbackReleaseNotes(targetVer ?? string.Empty, res.Data.Message) : null);
+
+        if (notes is not null)
+        {
+            SetHomeReleaseNotes(notes, isNewUpdate: CanApplyUpdate);
+            if (CanApplyUpdate)
+                ShowReleaseModal(notes, isUpdateAvailable: true, currentVersion: res.Data.CurrentVersion);
+        }
     }
 
     private async Task ApplyUpdateAsync()
@@ -2361,8 +2572,11 @@ public sealed partial class MainViewModel : ObservableObject
         });
     }
 
+    public void DismissProgress() => IsProgressVisible = false;
+
     private IProgress<DownloadProgress> CreateProgressReporter()
     {
+        var session = Interlocked.Increment(ref _progressSessionId);
         IsProgressVisible = true;
         IsProgressIndeterminate = true;
         ProgressPercent = 0;
@@ -2370,6 +2584,9 @@ public sealed partial class MainViewModel : ObservableObject
 
         return new Progress<DownloadProgress>(p =>
         {
+            if (Volatile.Read(ref _progressSessionId) != session || p.IsError)
+                return;
+
             IsProgressVisible = true;
             IsProgressIndeterminate = p.IsIndeterminate;
             ProgressPercent = p.Percentage;
@@ -2386,11 +2603,18 @@ public sealed partial class MainViewModel : ObservableObject
             StatusToastRequested?.Invoke(message);
     }
 
-    private void ClearError() => ErrorMessage = string.Empty;
+    private void ClearError()
+    {
+        ErrorMessage = string.Empty;
+        ShowInstallBridgeInErrorBanner = false;
+        ShowInstallUmmInErrorBanner = false;
+    }
 
-    private void SetError(string message, string? detail = null)
+    private void SetError(string message, string? detail = null, bool showInstallBridgeAction = false, bool showInstallUmmAction = false)
     {
         var full = string.IsNullOrWhiteSpace(detail) ? message : $"{message} ({detail})";
+        ShowInstallUmmInErrorBanner = showInstallUmmAction && !IsUmmInstalled;
+        ShowInstallBridgeInErrorBanner = !ShowInstallUmmInErrorBanner && showInstallBridgeAction && !IsBridgeModInstalled;
         ErrorMessage = full;
         ErrorBannerRequested?.Invoke(full);
     }

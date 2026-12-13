@@ -15,6 +15,7 @@
     <sys:String x:Key="TipMinimize">최소화</sys:String>
     <sys:String x:Key="TipMaxRestore">최대화 / 복원</sys:String>
     <sys:String x:Key="TipClose">닫기</sys:String>
+    <sys:String x:Key="TipClickToDismiss">클릭하여 닫기</sys:String>
     <sys:String x:Key="BtnDismiss">닫기</sys:String>
 
     <!-- Home -->
@@ -91,7 +92,7 @@
     <!-- Maps -->
     <sys:String x:Key="MapsTitle">맵 관리</sys:String>
     <sys:String x:Key="MapsSubtitle">TUF 커스텀 레벨을 검색·설치하거나 외부 ZIP 파일을 가져와 즐겨찾기하고 바로 실행하세요</sys:String>
-    <sys:String x:Key="BtnImportMapZip">+ 외부 맵 ZIP 가져오기</sys:String>
+    <sys:String x:Key="BtnImportMapZip">+ 외부 맵 가져오기</sys:String>
     <sys:String x:Key="TufSearchTitle">TUF 맵 검색</sys:String>
     <sys:String x:Key="TufSearchPlaceholder">곡명, 아티스트, 제작자 검색</sys:String>
     <sys:String x:Key="BtnSearch">검색</sys:String>
@@ -108,6 +109,7 @@
     <sys:String x:Key="BtnOpeningMap">여는 중...</sys:String>
     <sys:String x:Key="SortNewest">최신순</sys:String>
     <sys:String x:Key="SortLikes">인기순</sys:String>
+    <sys:String x:Key="SortDownloads">다운로드순</sys:String>
     <sys:String x:Key="SortClears">클리어순</sys:String>
     <sys:String x:Key="SortDiffDesc">난이도 높은순</sys:String>
     <sys:String x:Key="SortDiffAsc">난이도 낮은순</sys:String>
@@ -194,10 +196,16 @@
     <sys:String x:Key="ConfirmDeleteMapBody">'{0}' 맵을 정말 삭제할까요?</sys:String>
     <sys:String x:Key="ConfirmDeleteInstanceTitle">인스턴스 삭제</sys:String>
     <sys:String x:Key="ConfirmDeleteInstanceBody">'{0}' 인스턴스를 정말 삭제할까요?&#10;다른 인스턴스와 원본 게임 파일은 삭제되지 않습니다.</sys:String>
-    <sys:String x:Key="ConfirmBridgeTitle">맵 바로 실행 모드 설치</sys:String>
-    <sys:String x:Key="ConfirmBridgeBody">선택한 맵을 게임에서 바로 열려면 'AdofaiLauncher Map Bridge' 모드가 필요합니다.&#10;지금 자동으로 설치하고 맵을 실행할까요?</sys:String>
     <sys:String x:Key="UpdatePopupTitle">업데이트 안내</sys:String>
     <sys:String x:Key="UpdatePopupBody">새 버전(v{0})이 있습니다.&#10;지금 업데이트를 다운로드하고 런처를 재시작할까요?</sys:String>
+    <sys:String x:Key="WhatsNewBadge">업데이트 완료</sys:String>
+    <sys:String x:Key="HomeReleaseNotesHeaderFormat">v{0} 변경 사항</sys:String>
+    <sys:String x:Key="HomeReleaseNewHeaderFormat">v{0} 새 변경 사항</sys:String>
+    <sys:String x:Key="LinkDetails">자세히</sys:String>
+    <sys:String x:Key="BtnOpenGitHub">GitHub에서 보기</sys:String>
+    <sys:String x:Key="BtnLater">나중에</sys:String>
+    <sys:String x:Key="BtnClose">닫기</sys:String>
+    <sys:String x:Key="ReleaseNotesEmpty">이 릴리즈에 작성된 상세 변경 내역이 없습니다.</sys:String>
     <sys:String x:Key="ThemeSwitchFormat">화면 테마 전환 ({0})</sys:String>
     <sys:String x:Key="ToastSettingsSaved">설정을 저장했습니다</sys:String>
     <sys:String x:Key="ToastLanguageChanged">언어가 한국어로 변경되었습니다</sys:String>

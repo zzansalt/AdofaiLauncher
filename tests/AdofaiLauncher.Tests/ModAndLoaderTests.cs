@@ -176,9 +176,60 @@ public sealed class ModAndLoaderTests
 
         var res = await modService.InstallFromZipAsync(ws.FakeGameDir, localZip, isGameRunning: false);
         Assert.True(res.Success);
-        Assert.Equal("KeyViewer", res.Data!.Id);
-        Assert.Equal("c3nb", res.Data.Author);
+        var installed = Assert.Single(res.Data!);
+        Assert.Equal("KeyViewer", installed.Id);
+        Assert.Equal("c3nb", installed.Author);
         Assert.True(File.Exists(Path.Combine(ws.FakeGameDir, "Mods", "KeyViewer", "KeyViewer.dll")));
+    }
+
+    [Fact]
+    public async Task ModService_InstallsAllModsFromMultiModZipAndNestedZipBundle()
+    {
+        using var ws = new TestWorkspace();
+        using var http = new HttpClient();
+        var modService = new ModService(new GamePathService(ws.Logger), ws.Paths, http, ws.Logger);
+
+        // 1. Single ZIP containing two distinct mod folders.
+        var multiFolderZip = ws.CreateZip("BundleTwoMods.zip", new Dictionary<string, string>
+        {
+            ["ModAlpha/Info.json"] = """{"Id":"ModAlpha","DisplayName":"Mod Alpha","Author":"DevA","Version":"1.2.0"}""",
+            ["ModAlpha/ModAlpha.dll"] = "ALPHA_DLL",
+            ["ModBeta/Info.json"] = """{"Id":"ModBeta","DisplayName":"Mod Beta","Author":"DevB","Version":"2.0.0"}""",
+            ["ModBeta/ModBeta.dll"] = "BETA_DLL",
+            ["__MACOSX/ModAlpha/._Info.json"] = "GARBAGE"
+        });
+
+        var multiRes = await modService.InstallFromZipAsync(ws.FakeGameDir, multiFolderZip, isGameRunning: false);
+        Assert.True(multiRes.Success);
+        Assert.Equal(2, multiRes.Data!.Count);
+        Assert.Contains(multiRes.Data, m => m.Id == "ModAlpha" && m.Author == "DevA");
+        Assert.Contains(multiRes.Data, m => m.Id == "ModBeta" && m.Author == "DevB");
+        Assert.True(File.Exists(Path.Combine(ws.FakeGameDir, "Mods", "ModAlpha", "ModAlpha.dll")));
+        Assert.True(File.Exists(Path.Combine(ws.FakeGameDir, "Mods", "ModBeta", "ModBeta.dll")));
+
+        // 2. Outer ZIP containing two nested mod ZIPs.
+        var inner1 = ws.CreateZip("InnerOne.zip", new Dictionary<string, string>
+        {
+            ["InnerOne/Info.json"] = """{"Id":"InnerOne","DisplayName":"Inner One","Author":"DevC","Version":"1.0.0"}""",
+            ["InnerOne/InnerOne.dll"] = "ONE_DLL"
+        });
+        var inner2 = ws.CreateZip("InnerTwo.zip", new Dictionary<string, string>
+        {
+            ["InnerTwo/Info.json"] = """{"Id":"InnerTwo","DisplayName":"Inner Two","Author":"DevD","Version":"1.0.0"}""",
+            ["InnerTwo/InnerTwo.dll"] = "TWO_DLL"
+        });
+        var nestedBundleZip = Path.Combine(ws.Root, "NestedBundle.zip");
+        using (var archive = System.IO.Compression.ZipFile.Open(nestedBundleZip, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(archive, inner1, "InnerOne.zip");
+            System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(archive, inner2, "InnerTwo.zip");
+        }
+
+        var nestedRes = await modService.InstallFromZipAsync(ws.FakeGameDir, nestedBundleZip, isGameRunning: false);
+        Assert.True(nestedRes.Success);
+        Assert.Equal(2, nestedRes.Data!.Count);
+        Assert.True(File.Exists(Path.Combine(ws.FakeGameDir, "Mods", "InnerOne", "InnerOne.dll")));
+        Assert.True(File.Exists(Path.Combine(ws.FakeGameDir, "Mods", "InnerTwo", "InnerTwo.dll")));
     }
 
     [Fact]

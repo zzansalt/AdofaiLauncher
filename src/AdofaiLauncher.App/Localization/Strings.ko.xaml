@@ -59,8 +59,6 @@
     <sys:String x:Key="BtnUpdate">업데이트</sys:String>
     <sys:String x:Key="BtnUninstall">제거</sys:String>
     <sys:String x:Key="BtnRefresh">새로고침</sys:String>
-    <sys:String x:Key="InstalledModsTitle">설치된 모드</sys:String>
-    <sys:String x:Key="ModCatalogTitle">모드 카탈로그</sys:String>
     <sys:String x:Key="ModSearchPlaceholder">모드 이름 또는 제작자 검색</sys:String>
     <sys:String x:Key="ModActiveLabel">● 활성</sys:String>
     <sys:String x:Key="ModDisabledLabel">○ 비활성</sys:String>
@@ -70,8 +68,6 @@
     <sys:String x:Key="LabelSourcePrefix"> · 배포처: </sys:String>
     <sys:String x:Key="LabelArtistPrefix">아티스트: </sys:String>
     <sys:String x:Key="LabelCreatorPrefix"> · 제작자: </sys:String>
-    <sys:String x:Key="LabelUpdatePrefix">업데이트 v</sys:String>
-    <sys:String x:Key="LabelModsCountFormat">모드 {0}개</sys:String>
     <sys:String x:Key="TabModCatalogFormat">TUF 모드 ({0})</sys:String>
     <sys:String x:Key="TabInstalledModsFormat">설치된 모드 ({0})</sys:String>
     <sys:String x:Key="InstalledModSearchPlaceholder">설치된 모드 검색</sys:String>
@@ -93,7 +89,6 @@
     <sys:String x:Key="MapsTitle">맵 관리</sys:String>
     <sys:String x:Key="MapsSubtitle">TUF 커스텀 레벨을 검색·설치하거나 외부 ZIP 파일을 가져와 즐겨찾기하고 바로 실행하세요</sys:String>
     <sys:String x:Key="BtnImportMapZip">+ 외부 맵 가져오기</sys:String>
-    <sys:String x:Key="TufSearchTitle">TUF 맵 검색</sys:String>
     <sys:String x:Key="TufSearchPlaceholder">곡명, 아티스트, 제작자 검색</sys:String>
     <sys:String x:Key="BtnSearch">검색</sys:String>
     <sys:String x:Key="LabelDifficulty">난이도</sys:String>
@@ -101,7 +96,6 @@
     <sys:String x:Key="BtnPrevPage">◀ 이전</sys:String>
     <sys:String x:Key="BtnNextPage">다음 ▶</sys:String>
     <sys:String x:Key="TufEmptyHint">검색어를 입력하거나 검색 버튼을 눌러 TUF 맵을 찾아보세요</sys:String>
-    <sys:String x:Key="InstalledMapsTitle">설치된 맵</sys:String>
     <sys:String x:Key="InstalledMapSearchPlaceholder">설치된 맵 검색</sys:String>
     <sys:String x:Key="CheckFavoritesOnly">즐겨찾기만</sys:String>
     <sys:String x:Key="InstalledMapsEmpty">설치된 맵이 없습니다</sys:String>
@@ -134,7 +128,6 @@
     <sys:String x:Key="ColAcc">정확도</sys:String>
     <sys:String x:Key="ColSpeed">배속</sys:String>
     <sys:String x:Key="ColScore">점수</sys:String>
-    <sys:String x:Key="LabelInstalledBadge">설치됨</sys:String>
 
     <!-- Instances -->
     <sys:String x:Key="InstancesTitle">인스턴스 관리</sys:String>
@@ -249,8 +242,6 @@
     <sys:String x:Key="ConfirmResetSettingsTitle">런처 설정 초기화</sys:String>
     <sys:String x:Key="ConfirmResetSettingsBody">언어, 테마, 연동 주소 및 실행 옵션을 기본값으로 되돌릴까요?&#10;설치된 모드, 맵, 인스턴스는 삭제되지 않습니다.</sys:String>
     <sys:String x:Key="ToastSettingsReset">런처 설정을 기본값으로 초기화했습니다</sys:String>
-    <sys:String x:Key="UpdatePopupTitle">업데이트 안내</sys:String>
-    <sys:String x:Key="UpdatePopupBody">새 버전(v{0})이 있습니다.&#10;지금 업데이트를 다운로드하고 런처를 재시작할까요?</sys:String>
     <sys:String x:Key="WhatsNewBadge">업데이트 완료</sys:String>
     <sys:String x:Key="HomeReleaseNotesHeaderFormat">v{0} 변경 사항</sys:String>
     <sys:String x:Key="HomeReleaseNewHeaderFormat">v{0} 새 변경 사항</sys:String>

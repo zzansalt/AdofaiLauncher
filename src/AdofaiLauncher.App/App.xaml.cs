@@ -64,7 +64,6 @@ public partial class App : Application
         var instanceService = new InstanceService(paths, gamePathService, gameProcessService, modService, logger, modLoaderService);
         var branchPresetsPath = Path.Combine(AppContext.BaseDirectory, "Resources", "steam-branch-presets.json");
         var gameVersionService = new GameVersionService(paths, gamePathService, _httpClient, logger, branchPresetsPath);
-        var devService = new DevEnvironmentService(gamePathService, gameProcessService, logger);
         var backupService = new BackupService(paths, logger);
         var updateService = new UpdateService(logger);
         IGitHubReleaseProvider releaseProvider = new GitHubReleaseProvider(_httpClient);
@@ -82,7 +81,6 @@ public partial class App : Application
             mapService,
             instanceService,
             gameVersionService,
-            devService,
             backupService,
             updateService,
             releaseProvider,

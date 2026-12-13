@@ -59,8 +59,6 @@
     <sys:String x:Key="BtnUpdate">Update</sys:String>
     <sys:String x:Key="BtnUninstall">Uninstall</sys:String>
     <sys:String x:Key="BtnRefresh">Refresh</sys:String>
-    <sys:String x:Key="InstalledModsTitle">Installed Mods</sys:String>
-    <sys:String x:Key="ModCatalogTitle">Mod Catalog</sys:String>
     <sys:String x:Key="ModSearchPlaceholder">Search mods by name or author</sys:String>
     <sys:String x:Key="ModActiveLabel">● Active</sys:String>
     <sys:String x:Key="ModDisabledLabel">○ Disabled</sys:String>
@@ -70,8 +68,6 @@
     <sys:String x:Key="LabelSourcePrefix"> · Source: </sys:String>
     <sys:String x:Key="LabelArtistPrefix">Artist: </sys:String>
     <sys:String x:Key="LabelCreatorPrefix"> · Charter: </sys:String>
-    <sys:String x:Key="LabelUpdatePrefix">Update v</sys:String>
-    <sys:String x:Key="LabelModsCountFormat">{0} mods</sys:String>
     <sys:String x:Key="TabModCatalogFormat">TUF Mods ({0})</sys:String>
     <sys:String x:Key="TabInstalledModsFormat">Installed ({0})</sys:String>
     <sys:String x:Key="InstalledModSearchPlaceholder">Search installed mods</sys:String>
@@ -93,7 +89,6 @@
     <sys:String x:Key="MapsTitle">Maps</sys:String>
     <sys:String x:Key="MapsSubtitle">Search and install TUF levels, import external ZIPs, manage favorites, and launch maps directly</sys:String>
     <sys:String x:Key="BtnImportMapZip">+ Import ZIP / ADOZIP</sys:String>
-    <sys:String x:Key="TufSearchTitle">Search TUF Maps</sys:String>
     <sys:String x:Key="TufSearchPlaceholder">Search by song, artist, or charter</sys:String>
     <sys:String x:Key="BtnSearch">Search</sys:String>
     <sys:String x:Key="LabelDifficulty">Difficulty</sys:String>
@@ -101,7 +96,6 @@
     <sys:String x:Key="BtnPrevPage">◀ Prev</sys:String>
     <sys:String x:Key="BtnNextPage">Next ▶</sys:String>
     <sys:String x:Key="TufEmptyHint">Enter a keyword or click Search to browse TUF maps</sys:String>
-    <sys:String x:Key="InstalledMapsTitle">Installed Maps</sys:String>
     <sys:String x:Key="InstalledMapSearchPlaceholder">Search installed maps</sys:String>
     <sys:String x:Key="CheckFavoritesOnly">Favorites only</sys:String>
     <sys:String x:Key="InstalledMapsEmpty">No installed maps</sys:String>
@@ -134,7 +128,6 @@
     <sys:String x:Key="ColAcc">Accuracy</sys:String>
     <sys:String x:Key="ColSpeed">Speed</sys:String>
     <sys:String x:Key="ColScore">Score</sys:String>
-    <sys:String x:Key="LabelInstalledBadge">Installed</sys:String>
 
     <!-- Instances -->
     <sys:String x:Key="InstancesTitle">Instances</sys:String>
@@ -249,8 +242,6 @@
     <sys:String x:Key="ConfirmResetSettingsTitle">Reset Launcher Settings</sys:String>
     <sys:String x:Key="ConfirmResetSettingsBody">Reset language, theme, endpoints, and launch options back to default values?&#10;Your installed mods, maps, and instances will not be deleted.</sys:String>
     <sys:String x:Key="ToastSettingsReset">Launcher settings reset to defaults</sys:String>
-    <sys:String x:Key="UpdatePopupTitle">Update Available</sys:String>
-    <sys:String x:Key="UpdatePopupBody">A new version (v{0}) is available.&#10;Download and restart the launcher now?</sys:String>
     <sys:String x:Key="WhatsNewBadge">What's New</sys:String>
     <sys:String x:Key="HomeReleaseNotesHeaderFormat">What's New in v{0}</sys:String>
     <sys:String x:Key="HomeReleaseNewHeaderFormat">New in v{0}</sys:String>

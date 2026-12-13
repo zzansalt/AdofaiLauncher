@@ -267,8 +267,8 @@ public sealed class BackupService
         }
         finally
         {
-            TryDeleteDirectory(stagingDir);
-            TryDeleteDirectory(rollbackDir);
+            ZipSafety.TryDeleteDirectory(stagingDir);
+            ZipSafety.TryDeleteDirectory(rollbackDir);
         }
     }
 
@@ -318,15 +318,5 @@ public sealed class BackupService
         var instancesIndexPath = Path.Combine(stagingDir, "instances", "instances.json");
         if (File.Exists(instancesIndexPath))
             _ = JsonStore.LoadOrDefault(instancesIndexPath, SchemaVersions.CurrentInstances, i => i.SchemaVersion, () => new InstancesIndexDocument());
-    }
-
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
-        }
-        catch { }
     }
 }

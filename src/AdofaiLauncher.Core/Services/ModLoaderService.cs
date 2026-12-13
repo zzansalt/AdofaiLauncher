@@ -177,7 +177,7 @@ public sealed class ModLoaderService
             JsonStore.SaveAtomic(manifestPath, manifest);
 
             // Cache deployed UMM files in shared store so per-instance UMM toggling works instantly offline.
-            CacheUmmToStore(validation.NormalizedPath, manifest);
+            CacheInstalledUmmFromGame(validation.NormalizedPath, validation.DataDirectoryPath);
 
             var newStatus = GetStatus(validation.NormalizedPath);
             _logger.Info("ModLoader", CoreStrings.T($"{operationName} complete: v{finalVersion}", $"{operationName} 완료: v{finalVersion}"));
@@ -192,7 +192,7 @@ public sealed class ModLoaderService
         }
         finally
         {
-            TryDeleteDirectory(stagingDir);
+            ZipSafety.TryDeleteDirectory(stagingDir);
         }
     }
 
@@ -348,38 +348,6 @@ public sealed class ModLoaderService
         }
     }
 
-    private void CacheUmmToStore(string gameRoot, UmmLauncherManifest manifest)
-    {
-        try
-        {
-            var storeRoot = _paths.UmmStoreDirectory;
-            var storeUmmDir = Path.Combine(storeRoot, "UnityModManager");
-            Directory.CreateDirectory(storeUmmDir);
-
-            var winhttpSrc = Path.Combine(gameRoot, "winhttp.dll");
-            if (File.Exists(winhttpSrc))
-                File.Copy(winhttpSrc, Path.Combine(storeRoot, "winhttp.dll"), overwrite: true);
-
-            foreach (var relPath in manifest.InstalledFiles)
-            {
-                var src = Path.Combine(gameRoot, relPath);
-                if (!File.Exists(src))
-                    continue;
-                var fileName = Path.GetFileName(src);
-                if (fileName.Equals("winhttp.dll", StringComparison.OrdinalIgnoreCase) ||
-                    fileName.Equals("doorstop_config.ini", StringComparison.OrdinalIgnoreCase) ||
-                    fileName.Equals(ManifestFileName, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                File.Copy(src, Path.Combine(storeUmmDir, fileName), overwrite: true);
-            }
-        }
-        catch
-        {
-            // Non-fatal: online install already succeeded.
-        }
-    }
-
     private void CacheInstalledUmmFromGame(string gameRoot, string dataDir)
     {
         try
@@ -507,16 +475,6 @@ public sealed class ModLoaderService
         {
             return null;
         }
-    }
-
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
-        }
-        catch { }
     }
 
     private sealed class UmmLauncherManifest

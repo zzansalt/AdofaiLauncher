@@ -319,7 +319,7 @@ public sealed partial class GameVersionService
         }
         finally
         {
-            TryDeleteDirectory(stagingDir);
+            ZipSafety.TryDeleteDirectory(stagingDir);
         }
     }
 
@@ -562,7 +562,7 @@ public sealed partial class GameVersionService
             if (!branchCheck.Success)
             {
                 if (!existedBefore)
-                    TryDeleteDirectory(installDir);
+                    ZipSafety.TryDeleteDirectory(installDir);
                 return OperationResult<GameVersionRecord>.Fail(branchCheck.Message, branchCheck.ErrorDetail);
             }
 
@@ -926,16 +926,6 @@ public sealed partial class GameVersionService
     {
         var match = Regex.Match(vdfBlock, $"\"{Regex.Escape(key)}\"\\s+\"([^\"]*)\"", RegexOptions.IgnoreCase);
         return match.Success ? match.Groups[1].Value.Trim() : string.Empty;
-    }
-
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
-        }
-        catch { }
     }
 
     [GeneratedRegex(@"^[A-Za-z0-9._-]+$")]

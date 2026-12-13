@@ -109,7 +109,7 @@ public sealed class MapService
         }
         finally
         {
-            TryDeleteDirectory(stagingDir);
+            ZipSafety.TryDeleteDirectory(stagingDir);
         }
     }
 
@@ -167,7 +167,7 @@ public sealed class MapService
             {
                 // Support archives that wrap a single .adozip / .adofaizip / .zip chart package inside (1 level deep).
                 var nestedArchive = Directory.GetFiles(stagingExtract, "*", SearchOption.AllDirectories)
-                    .Where(f => !IsMacOsMetadataPath(stagingExtract, f))
+                    .Where(f => !ZipSafety.IsMacOsMetadataPath(stagingExtract, f))
                     .FirstOrDefault(IsSupportedMapArchiveFile);
 
                 if (nestedArchive is not null)
@@ -225,7 +225,7 @@ public sealed class MapService
         }
         finally
         {
-            TryDeleteDirectory(stagingExtract);
+            ZipSafety.TryDeleteDirectory(stagingExtract);
         }
     }
 
@@ -268,14 +268,7 @@ public sealed class MapService
             var metadata = LoadMetadata();
             var count = metadata.Maps.Count;
 
-            if (Directory.Exists(_paths.MapStoreDirectory))
-            {
-                foreach (var dir in Directory.GetDirectories(_paths.MapStoreDirectory))
-                    Directory.Delete(dir, recursive: true);
-                foreach (var file in Directory.GetFiles(_paths.MapStoreDirectory))
-                    File.Delete(file);
-            }
-            Directory.CreateDirectory(_paths.MapStoreDirectory);
+            ZipSafety.ClearDirectoryContents(_paths.MapStoreDirectory);
 
             if (File.Exists(_paths.PendingMapLaunchFile))
                 File.Delete(_paths.PendingMapLaunchFile);
@@ -384,7 +377,7 @@ public sealed class MapService
 
     private static string[] FindAdofaiFiles(string rootDir) =>
         Directory.GetFiles(rootDir, "*.adofai", SearchOption.AllDirectories)
-            .Where(f => !IsMacOsMetadataPath(rootDir, f))
+            .Where(f => !ZipSafety.IsMacOsMetadataPath(rootDir, f))
             .ToArray();
 
     private static bool IsSupportedMapArchiveFile(string path)
@@ -393,13 +386,6 @@ public sealed class MapService
         return ext.Equals(".adozip", StringComparison.OrdinalIgnoreCase)
             || ext.Equals(".adofaizip", StringComparison.OrdinalIgnoreCase)
             || ext.Equals(".zip", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool IsMacOsMetadataPath(string rootDir, string filePath)
-    {
-        var relative = Path.GetRelativePath(rootDir, filePath);
-        var segments = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return segments.Any(s => s.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase) || s.StartsWith("._", StringComparison.Ordinal));
     }
 
     private static (string Song, string Artist, string Author) TryReadAdofaiHeader(string adofaiPath)
@@ -431,14 +417,4 @@ public sealed class MapService
 
     private static string FirstNonEmpty(params string?[] values) =>
         values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? string.Empty;
-
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
-        }
-        catch { }
-    }
 }

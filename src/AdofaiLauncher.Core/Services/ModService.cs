@@ -422,7 +422,7 @@ public sealed class ModService
         }
         finally
         {
-            TryDeleteDirectory(stagingDir);
+            ZipSafety.TryDeleteDirectory(stagingDir);
         }
     }
 
@@ -538,14 +538,7 @@ public sealed class ModService
                     UmmParamsStore.ClearAllModStates(validation.DataDirectoryPath);
             }
 
-            if (Directory.Exists(_paths.ModStoreDirectory))
-            {
-                foreach (var dir in Directory.GetDirectories(_paths.ModStoreDirectory))
-                    Directory.Delete(dir, recursive: true);
-                foreach (var file in Directory.GetFiles(_paths.ModStoreDirectory))
-                    File.Delete(file);
-            }
-            Directory.CreateDirectory(_paths.ModStoreDirectory);
+            ZipSafety.ClearDirectoryContents(_paths.ModStoreDirectory);
 
             var metadata = LoadMetadata();
             var trackedCount = metadata.Mods.Count;
@@ -572,7 +565,7 @@ public sealed class ModService
 
         // Support a bundle ZIP that contains one or more nested mod ZIP files (1 level deep).
         var nestedZips = Directory.GetFiles(extractDir, "*.zip", SearchOption.AllDirectories)
-            .Where(f => !IsMacOsMetadataPath(extractDir, f))
+            .Where(f => !ZipSafety.IsMacOsMetadataPath(extractDir, f))
             .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -595,7 +588,7 @@ public sealed class ModService
     {
         var candidates = Directory.GetFiles(baseDir, "*", SearchOption.AllDirectories)
             .Where(f => Path.GetFileName(f).Equals("Info.json", StringComparison.OrdinalIgnoreCase))
-            .Where(f => !IsMacOsMetadataPath(baseDir, f))
+            .Where(f => !ZipSafety.IsMacOsMetadataPath(baseDir, f))
             .Select(f => (RootDir: Path.GetFullPath(Path.GetDirectoryName(f)!), InfoJsonPath: f))
             .OrderBy(x => x.RootDir.Length)
             .ThenBy(x => x.RootDir, StringComparer.OrdinalIgnoreCase)
@@ -618,13 +611,6 @@ public sealed class ModService
         }
 
         return accepted;
-    }
-
-    private static bool IsMacOsMetadataPath(string rootDir, string filePath)
-    {
-        var relative = Path.GetRelativePath(rootDir, filePath);
-        var segments = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return segments.Any(s => s.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase) || s.StartsWith("._", StringComparison.Ordinal));
     }
 
     private static string? FindInfoJson(string modDirectory)
@@ -715,16 +701,6 @@ public sealed class ModService
 
     private static string FirstNonEmpty(params string?[] values) =>
         values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? string.Empty;
-
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
-        }
-        catch { }
-    }
 
     private sealed class UmmModInfo
     {

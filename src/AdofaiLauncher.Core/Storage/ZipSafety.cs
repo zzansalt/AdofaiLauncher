@@ -85,4 +85,34 @@ public static class ZipSafety
         foreach (var subDir in Directory.GetDirectories(sourceDir))
             CopyDirectory(subDir, Path.Combine(destDir, Path.GetFileName(subDir)));
     }
+
+    public static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+        }
+        catch { }
+    }
+
+    public static void ClearDirectoryContents(string directory)
+    {
+        if (Directory.Exists(directory))
+        {
+            foreach (var dir in Directory.GetDirectories(directory))
+                Directory.Delete(dir, recursive: true);
+            foreach (var file in Directory.GetFiles(directory))
+                File.Delete(file);
+        }
+
+        Directory.CreateDirectory(directory);
+    }
+
+    public static bool IsMacOsMetadataPath(string rootDir, string filePath)
+    {
+        var relative = Path.GetRelativePath(rootDir, filePath);
+        var segments = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return segments.Any(s => s.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase) || s.StartsWith("._", StringComparison.Ordinal));
+    }
 }

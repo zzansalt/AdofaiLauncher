@@ -22,6 +22,7 @@ public sealed class LauncherSettings
     public string MapLaunchArgumentsTemplate { get; set; } = string.Empty;
     public bool IsDarkTheme { get; set; } = false;
     public string Language { get; set; } = "en";
+    public string LastSeenAppVersion { get; set; } = string.Empty;
     public DevEnvironmentConfig Dev { get; set; } = new();
 }
 
@@ -291,3 +292,34 @@ public sealed class BackupManifest
 }
 
 public sealed record BuildRunResult(bool Success, int ExitCode, string Output, string Message);
+
+public enum ReleaseNoteBlockKind
+{
+    Heading,
+    Bullet,
+    Text,
+    Image
+}
+
+public sealed record ReleaseNoteBlock(
+    ReleaseNoteBlockKind Kind,
+    string Text,
+    string? ImageUrl = null)
+{
+    public bool IsHeading => Kind == ReleaseNoteBlockKind.Heading;
+    public bool IsBullet => Kind == ReleaseNoteBlockKind.Bullet;
+    public bool IsText => Kind == ReleaseNoteBlockKind.Text;
+    public bool IsImage => Kind == ReleaseNoteBlockKind.Image && !string.IsNullOrWhiteSpace(ImageUrl);
+}
+
+public sealed class GitHubReleaseNotes
+{
+    public string TagName { get; init; } = string.Empty;
+    public string Version { get; init; } = string.Empty;
+    public string Title { get; init; } = string.Empty;
+    public string HtmlUrl { get; init; } = string.Empty;
+    public DateTimeOffset? PublishedAtUtc { get; init; }
+    public string RawBody { get; init; } = string.Empty;
+    public IReadOnlyList<ReleaseNoteBlock> Blocks { get; init; } = [];
+    public IReadOnlyList<string> SummaryLines { get; init; } = [];
+}

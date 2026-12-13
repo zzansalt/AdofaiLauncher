@@ -90,4 +90,34 @@ public sealed class GamePathAndSettingsTests
         var lines = ws.Logger.ReadRecentLines(10);
         Assert.Contains(lines, l => l.Contains("Hello launcher log"));
     }
+
+    [Fact]
+    public void GitHubReleaseProvider_ParsesMarkdownBlocks_AndExtractsMarkdownAndHtmlImages()
+    {
+        Assert.True(AdofaiLauncher.Core.Providers.GitHubReleaseProvider.TryParseOwnerRepo(
+            "https://github.com/zzansalt/AdofaiLauncher", out var owner, out var repo));
+        Assert.Equal("zzansalt", owner);
+        Assert.Equal("AdofaiLauncher", repo);
+
+        const string releaseJson = """
+        {
+          "tag_name": "v1.0.3",
+          "name": "AdofaiLauncher v1.0.3",
+          "html_url": "https://github.com/zzansalt/AdofaiLauncher/releases/tag/v1.0.3",
+          "published_at": "2026-12-13T12:00:00Z",
+          "body": "## What's New\n- **Release Notes Modal** added\n- TUF Mods download sort\n![Preview](https://github.com/user-attachments/assets/sample-img-1)\n<img width=\"600\" src=\"https://raw.githubusercontent.com/zzansalt/AdofaiLauncher/main/assets/brand/adofailauncher-icon-512.png\" />"
+        }
+        """;
+
+        var notes = AdofaiLauncher.Core.Providers.GitHubReleaseProvider.ParseReleaseJson(releaseJson);
+        Assert.Equal("1.0.3", notes.Version);
+        Assert.Equal("AdofaiLauncher v1.0.3", notes.Title);
+        Assert.Equal(2, notes.SummaryLines.Count);
+        Assert.Contains(notes.Blocks, b => b.IsHeading && b.Text == "What's New");
+        Assert.Contains(notes.Blocks, b => b.IsBullet && b.Text == "Release Notes Modal added");
+        var images = notes.Blocks.Where(b => b.IsImage).ToList();
+        Assert.Equal(2, images.Count);
+        Assert.Equal("https://github.com/user-attachments/assets/sample-img-1", images[0].ImageUrl);
+        Assert.Equal("https://raw.githubusercontent.com/zzansalt/AdofaiLauncher/main/assets/brand/adofailauncher-icon-512.png", images[1].ImageUrl);
+    }
 }

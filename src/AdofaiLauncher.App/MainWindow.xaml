@@ -1916,8 +1916,10 @@
                                                                 <TextBlock Text="{Binding BadgeText}" Foreground="{DynamicResource BadgeNeutralFg}" FontSize="10.5" FontWeight="SemiBold" />
                                                             </Border>
                                                         </StackPanel>
-                                                        <TextBlock Text="{Binding PathSummary}" Foreground="{DynamicResource TextMuted}" FontSize="11.5"
-                                                                   TextTrimming="CharacterEllipsis" Margin="0,3,0,0" ToolTip="{Binding PathSummary}" />
+                                                        <TextBlock Text="{Binding MetaLine}" Foreground="{DynamicResource TextSecondary}" FontSize="11.5"
+                                                                   TextTrimming="CharacterEllipsis" Margin="0,3,0,0" ToolTip="{Binding MetaLine}" />
+                                                        <TextBlock Text="{Binding PathSummary}" Foreground="{DynamicResource TextMuted}" FontSize="11"
+                                                                   TextTrimming="CharacterEllipsis" Margin="0,2,0,0" ToolTip="{Binding PathSummary}" />
                                                     </StackPanel>
                                                     <Button Grid.Column="1" Content="{DynamicResource BtnDelete}"
                                                             Command="{Binding DataContext.DeleteGameVersionCommand, RelativeSource={RelativeSource AncestorType=Window}}"

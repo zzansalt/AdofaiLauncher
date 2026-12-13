@@ -162,6 +162,43 @@ public sealed class InstanceServiceTests
         var customRoot = Path.Combine(ws.Root, "CustomVersions");
         Assert.Equal(Path.GetFullPath(customRoot), versionService.ResolveVersionsRootDirectory(customRoot));
 
+        // Verify ReadAppManifestMetadata extracts buildid, BetaKey, and PrivateDepots description,
+        // and ValidateDownloadedBranch catches SteamCMD silent fallback to public.
+        var fakeManifestDir = Path.Combine(ws.Root, "fake-awc", "steamapps");
+        Directory.CreateDirectory(fakeManifestDir);
+        File.WriteAllText(Path.Combine(fakeManifestDir, "appmanifest_977950.acf"), """
+        "AppState"
+        {
+            "appid"		"977950"
+            "buildid"		"27252795"
+            "UserConfig"
+            {
+                "BetaKey"		"awc2027"
+            }
+            "PrivateDepots"
+            {
+                "branches"
+                {
+                    "awc2027"
+                    {
+                        "buildid"		"27252795"
+                        "description"		"For AWC 2027 Participants"
+                        "pwdrequired"		"1"
+                    }
+                }
+            }
+        }
+        """);
+        var manifest = GameVersionService.ReadAppManifestMetadata(Path.Combine(ws.Root, "fake-awc"));
+        Assert.Equal("27252795", manifest.BuildId);
+        Assert.Equal("awc2027", manifest.BetaKey);
+        Assert.Equal("For AWC 2027 Participants", manifest.Description);
+
+        Assert.True(GameVersionService.ValidateDownloadedBranch("awc2027", isPrivateBranch: true, actualBetaKey: "awc2027").Success);
+        Assert.False(GameVersionService.ValidateDownloadedBranch("awc2027", isPrivateBranch: true, actualBetaKey: "").Success);
+        Assert.False(GameVersionService.ValidateDownloadedBranch("awc2027", isPrivateBranch: true, actualBetaKey: "beta").Success);
+        Assert.True(GameVersionService.ValidateDownloadedBranch("public", isPrivateBranch: false, actualBetaKey: "").Success);
+
         // Verify loginusers.vdf and SteamCMD config.vdf account name detection.
         var fakeLoginUsers = Path.Combine(ws.Root, "loginusers.vdf");
         File.WriteAllText(fakeLoginUsers, """

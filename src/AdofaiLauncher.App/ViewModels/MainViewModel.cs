@@ -58,6 +58,11 @@ public sealed class GameVersionItemVm
     public bool CanDelete => !IsDefaultPublic;
     public string InstallPath { get; init; } = string.Empty;
     public string BuildId { get; init; } = string.Empty;
+    public string Description { get; init; } = string.Empty;
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
+    public string MetaLine => string.IsNullOrWhiteSpace(BuildId)
+        ? (string.IsNullOrWhiteSpace(Description) ? BranchName : $"{BranchName} · {Description}")
+        : (string.IsNullOrWhiteSpace(Description) ? $"{BranchName} · #{BuildId}" : $"{BranchName} · #{BuildId} · {Description}");
     public string BadgeText => IsDefaultPublic
         ? CoreStrings.T("Default Public", "기본 공개")
         : IsPrivateBranch
@@ -2337,7 +2342,8 @@ public sealed partial class MainViewModel : ObservableObject
                 IsPrivateBranch = v.IsPrivateBranch,
                 IsLocalCustom = v.IsLocalCustom,
                 InstallPath = v.InstallPath,
-                BuildId = v.BuildId
+                BuildId = v.BuildId,
+                Description = v.Description
             });
         }
 
@@ -2842,7 +2848,10 @@ public sealed partial class MainViewModel : ObservableObject
         RaisePropertyChanged(nameof(ActiveInstanceDisplay));
         RefreshLoaderStatus();
         RefreshInstalledModsList();
-        NotifyStatus(res.Message);
+        var switchNotice = SelectedInstance.Mods.Count > 0 && !IsUmmInstalled
+            ? CoreStrings.T($"{res.Message} (Install UMM in Mods tab to load mods on this version.)", $"{res.Message} (이 버전에 모드를 적용하려면 모드 관리 탭에서 UMM을 설치해 주세요.)")
+            : res.Message;
+        NotifyStatus(switchNotice);
     }
 
     private void LaunchSelectedInstance()
@@ -2877,7 +2886,10 @@ public sealed partial class MainViewModel : ObservableObject
         RaisePropertyChanged(nameof(ActiveInstanceDisplay));
         RefreshLoaderStatus();
         RefreshInstalledModsList();
-        NotifyStatus(res.Message);
+        var switchNotice = target.Mods.Count > 0 && !IsUmmInstalled
+            ? CoreStrings.T($"{res.Message} (Install UMM in Mods tab to load mods on this version.)", $"{res.Message} (이 버전에 모드를 적용하려면 모드 관리 탭에서 UMM을 설치해 주세요.)")
+            : res.Message;
+        NotifyStatus(switchNotice);
     }
 
     private void SaveLauncherSettings()

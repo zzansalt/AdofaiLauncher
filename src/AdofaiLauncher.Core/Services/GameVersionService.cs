@@ -169,6 +169,15 @@ public sealed partial class GameVersionService
         {
             if (item.Id.Equals(GameVersionIds.DefaultPublic, StringComparison.OrdinalIgnoreCase))
                 continue;
+
+            var itemManifest = ReadAppManifestMetadata(item.InstallPath);
+            if (!string.IsNullOrWhiteSpace(itemManifest.BuildId))
+                item.BuildId = itemManifest.BuildId;
+            if (!string.IsNullOrWhiteSpace(itemManifest.Description))
+                item.Description = itemManifest.Description;
+            if (!string.IsNullOrWhiteSpace(itemManifest.BetaKey) && !item.IsLocalCustom)
+                item.BranchName = itemManifest.BetaKey;
+
             list.Add(item);
         }
 
@@ -451,8 +460,8 @@ public sealed partial class GameVersionService
             if (candidateBranches.Count == 0)
             {
                 return OperationResult<GameVersionRecord>.Fail(CoreStrings.T(
-                    "Could not auto-detect any password-protected branch name from Steam app info. Enter the optional branch name or unlock the branch in Steam and link its folder.",
-                    "Steam 앱 정보에서 비공개 브랜치 이름을 자동으로 찾지 못했습니다. 선택 입력란에 브랜치 이름을 함께 입력하거나, Steam 베타에서 받은 폴더를 로컬 버전으로 등록해 주세요."));
+                    "Steam hides ADOFAI's private branch names (privatebranches=1), so this access code could not be matched automatically. Enter both the branch name and beta access code.",
+                    "Steam이 ADOFAI 비공개 브랜치 이름을 숨기고 있어(privatebranches=1) 액세스 코드만으로 자동 매칭되지 않았습니다. 브랜치 이름과 베타 액세스 코드를 함께 입력해 주세요."));
             }
         }
 
@@ -463,6 +472,7 @@ public sealed partial class GameVersionService
         var versionsRoot = ResolveVersionsRootDirectory(customVersionsRoot);
         Directory.CreateDirectory(versionsRoot);
         var installDir = Path.Combine(versionsRoot, LauncherPaths.SanitizeSegment(versionId));
+        var existedBefore = _gamePathService.ValidateGamePath(installDir).IsValid;
         Directory.CreateDirectory(installDir);
 
         var opLabel = !string.IsNullOrWhiteSpace(trimmedBranch) ? trimmedBranch : CoreStrings.T("Private Beta", "비공개 베타");
@@ -549,21 +559,36 @@ public sealed partial class GameVersionService
                     $"SteamCMD가 종료되었지만(코드 {exitCode}) ADOFAI 파일이 확인되지 않았습니다. 아래 SteamCMD 콘솔 출력과 로그인 또는 비공개 베타 코드를 확인해 주세요."));
             }
 
+            var manifest = ReadAppManifestMetadata(validation.NormalizedPath);
+            var expectedBranch = candidateBranches.Count == 1 ? candidateBranches[0] : trimmedBranch;
+            var branchCheck = ValidateDownloadedBranch(expectedBranch, isPrivateBranch, manifest.BetaKey);
+            if (!branchCheck.Success)
+            {
+                if (!existedBefore)
+                    TryDeleteDirectory(installDir);
+                return OperationResult<GameVersionRecord>.Fail(branchCheck.Message, branchCheck.ErrorDetail);
+            }
+
             // Ensure steam_appid.txt exists so Steamworks initializes cleanly when launching outside steamapps/common.
             var steamAppIdFile = Path.Combine(validation.NormalizedPath, "steam_appid.txt");
             if (!File.Exists(steamAppIdFile))
                 File.WriteAllText(steamAppIdFile, AdofaiSteamAppId.ToString());
 
-            var manifest = ReadAppManifestMetadata(validation.NormalizedPath);
             var resolvedBranchName = !string.IsNullOrWhiteSpace(manifest.BetaKey)
                 ? manifest.BetaKey
-                : (!string.IsNullOrWhiteSpace(trimmedBranch) ? trimmedBranch : "private");
+                : (!string.IsNullOrWhiteSpace(expectedBranch) ? expectedBranch : "public");
 
             var label = string.IsNullOrWhiteSpace(displayName)
                 ? (isPrivateBranch
                     ? CoreStrings.T($"{resolvedBranchName} (Private)", $"{resolvedBranchName} (비공개)")
                     : resolvedBranchName)
                 : displayName.Trim();
+
+            var resolvedDescription = !string.IsNullOrWhiteSpace(manifest.Description)
+                ? manifest.Description
+                : (isPrivateBranch
+                    ? CoreStrings.T("Private Steam beta branch", "Steam 비공개 베타 브랜치")
+                    : CoreStrings.T("Steam branch download", "Steam 브랜치 다운로드"));
 
             var record = new GameVersionRecord
             {
@@ -575,9 +600,7 @@ public sealed partial class GameVersionService
                 IsLocalCustom = false,
                 InstallPath = validation.NormalizedPath,
                 BuildId = manifest.BuildId,
-                Description = isPrivateBranch
-                    ? CoreStrings.T("Private Steam beta branch", "Steam 비공개 베타 브랜치")
-                    : CoreStrings.T("Steam branch download", "Steam 브랜치 다운로드"),
+                Description = resolvedDescription,
                 AddedAtUtc = DateTimeOffset.UtcNow
             };
 
@@ -763,10 +786,39 @@ public sealed partial class GameVersionService
             .ToList();
     }
 
-    public static (string BuildId, string BetaKey) ReadAppManifestMetadata(string gamePath)
+    public static OperationResult ValidateDownloadedBranch(string? requestedBranch, bool isPrivateBranch, string actualBetaKey)
+    {
+        var expectsNonPublic = isPrivateBranch ||
+            (!string.IsNullOrWhiteSpace(requestedBranch) && !requestedBranch.Equals("public", StringComparison.OrdinalIgnoreCase));
+
+        if (!expectsNonPublic)
+            return OperationResult.Ok("public");
+
+        if (string.IsNullOrWhiteSpace(actualBetaKey))
+        {
+            var expectedLabel = string.IsNullOrWhiteSpace(requestedBranch)
+                ? CoreStrings.T("private branch", "비공개 브랜치")
+                : requestedBranch;
+            return OperationResult.Fail(CoreStrings.T(
+                $"SteamCMD fell back to the default 'public' build instead of '{expectedLabel}'. Check the branch name and beta access code.",
+                $"요청한 '{expectedLabel}' 대신 기본 공개 버전(public)이 다운로드되어 취소했습니다. 브랜치 이름과 비공개 베타 액세스 코드를 정확히 확인해 주세요."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(requestedBranch) &&
+            !actualBetaKey.Equals(requestedBranch, StringComparison.OrdinalIgnoreCase))
+        {
+            return OperationResult.Fail(CoreStrings.T(
+                $"Requested branch '{requestedBranch}', but SteamCMD downloaded '{actualBetaKey}'.",
+                $"요청한 브랜치는 '{requestedBranch}'이지만 실제로는 '{actualBetaKey}' 버전이 다운로드되었습니다. 브랜치 이름과 코드를 확인해 주세요."));
+        }
+
+        return OperationResult.Ok(actualBetaKey);
+    }
+
+    public static (string BuildId, string BetaKey, string Description) ReadAppManifestMetadata(string gamePath)
     {
         if (string.IsNullOrWhiteSpace(gamePath))
-            return (string.Empty, string.Empty);
+            return (string.Empty, string.Empty, string.Empty);
 
         try
         {
@@ -789,7 +841,22 @@ public sealed partial class GameVersionService
                 var text = File.ReadAllText(acf);
                 var buildId = ExtractVdfValue(text, "buildid");
                 var betaKey = ExtractVdfValue(text, "BetaKey");
-                return (buildId, betaKey);
+                var description = string.Empty;
+
+                var parsedBranches = ParseSteamBranchesFromAppInfo(text);
+                if (parsedBranches.Count > 0)
+                {
+                    var matched = !string.IsNullOrWhiteSpace(betaKey)
+                        ? parsedBranches.FirstOrDefault(b => b.Name.Equals(betaKey, StringComparison.OrdinalIgnoreCase))
+                        : parsedBranches.FirstOrDefault();
+                    if (matched is not null)
+                        description = matched.Description;
+                }
+
+                if (string.IsNullOrWhiteSpace(description))
+                    description = ExtractVdfValue(text, "description");
+
+                return (buildId, betaKey, description);
             }
         }
         catch
@@ -797,7 +864,7 @@ public sealed partial class GameVersionService
             // Manifest inspection is informational only.
         }
 
-        return (string.Empty, string.Empty);
+        return (string.Empty, string.Empty, string.Empty);
     }
 
     public static string? ParseSteamLoginUsersAccount(string loginUsersVdfPath)

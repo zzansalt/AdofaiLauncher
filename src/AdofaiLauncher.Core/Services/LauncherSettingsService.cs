@@ -39,4 +39,15 @@ public sealed class LauncherSettingsService
         JsonStore.SaveAtomic(_paths.SettingsFile, settings);
         _logger.Info("Settings", CoreStrings.T("Launcher settings saved.", "런처 설정을 저장했습니다."));
     }
+
+    public LauncherSettings Reset(string? preserveLastSeenAppVersion = null)
+    {
+        var defaults = new LauncherSettings
+        {
+            LastSeenAppVersion = preserveLastSeenAppVersion ?? string.Empty
+        };
+        Save(defaults);
+        _logger.Info("Settings", CoreStrings.T("Launcher settings reset to defaults.", "런처 설정을 기본값으로 초기화했습니다."));
+        return defaults;
+    }
 }

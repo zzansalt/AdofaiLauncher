@@ -120,4 +120,65 @@ public sealed class GamePathAndSettingsTests
         Assert.Equal("https://github.com/user-attachments/assets/sample-img-1", images[0].ImageUrl);
         Assert.Equal("https://raw.githubusercontent.com/zzansalt/AdofaiLauncher/main/assets/brand/adofailauncher-icon-512.png", images[1].ImageUrl);
     }
+
+    [Fact]
+    public async Task ResetServices_ResetModsMapsAndSettingsSafely()
+    {
+        using var ws = new TestWorkspace();
+        using var http = new HttpClient();
+        var pathService = new GamePathService(ws.Logger);
+        var processService = new GameProcessService(pathService, ws.Logger);
+        var modService = new ModService(pathService, ws.Paths, http, ws.Logger);
+        var mapService = new MapService(ws.Paths, processService, http, ws.Logger);
+        var instanceService = new InstanceService(ws.Paths, pathService, processService, modService, ws.Logger);
+        var settingsService = new LauncherSettingsService(ws.Paths, ws.Logger);
+
+        // Install a mod + map + customize settings.
+        var modZip = ws.CreateZip("SampleMod.zip", new Dictionary<string, string>
+        {
+            ["SampleMod/Info.json"] = """{"Id":"SampleMod","DisplayName":"Sample Mod","Version":"1.0.0"}""",
+            ["SampleMod/SampleMod.dll"] = "DLL"
+        });
+        var modRes = await modService.InstallFromZipAsync(ws.FakeGameDir, modZip, isGameRunning: false);
+        Assert.True(modRes.Success);
+        var defaultInst = instanceService.EnsureDefaultInstance();
+        instanceService.SyncModIntoInstance(defaultInst.Id, modRes.Data![0], enabled: true);
+
+        var mapZip = ws.CreateZip("SampleMap.zip", new Dictionary<string, string>
+        {
+            ["main.adofai"] = """{ "settings": { "song": "Test Song", "author": "Tester" } }"""
+        });
+        Assert.True(mapService.ImportExternalZip(mapZip).Success);
+
+        var customSettings = settingsService.Load();
+        customSettings.Language = "ko";
+        customSettings.IsDarkTheme = true;
+        customSettings.ModCatalogUrl = "https://example.test/mods.json";
+        settingsService.Save(customSettings);
+
+        // Reset mods must fail while game is running.
+        Assert.False(modService.ResetAllMods(ws.FakeGameDir, isGameRunning: true).Success);
+
+        // Reset mods clears Mods folder, store, metadata, Params.xml states, and instance lists without touching game exe.
+        Assert.True(modService.ResetAllMods(ws.FakeGameDir, isGameRunning: false).Success);
+        instanceService.ClearAllInstanceMods();
+        Assert.Empty(Directory.GetDirectories(Path.Combine(ws.FakeGameDir, "Mods")));
+        Assert.Empty(Directory.GetDirectories(ws.Paths.ModStoreDirectory));
+        Assert.Empty(modService.LoadMetadata().Mods);
+        Assert.Empty(UmmParamsStore.ReadEnabledStates(ws.FakeDataDir));
+        Assert.Empty(instanceService.LoadInstanceConfig(defaultInst.Id)!.Mods);
+        Assert.Equal("ORIGINAL_GAME_EXE", File.ReadAllText(ws.FakeGameExe));
+
+        // Reset maps clears map store and metadata.
+        Assert.True(mapService.ResetAllMaps().Success);
+        Assert.Empty(Directory.GetDirectories(ws.Paths.MapStoreDirectory));
+        Assert.Empty(mapService.GetInstalledMaps());
+
+        // Reset settings restores defaults while preserving LastSeenAppVersion.
+        var reset = settingsService.Reset(preserveLastSeenAppVersion: "1.0.3");
+        Assert.Equal("en", reset.Language);
+        Assert.False(reset.IsDarkTheme);
+        Assert.Equal(string.Empty, reset.ModCatalogUrl);
+        Assert.Equal("1.0.3", reset.LastSeenAppVersion);
+    }
 }

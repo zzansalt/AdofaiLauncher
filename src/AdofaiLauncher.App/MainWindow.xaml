@@ -1601,7 +1601,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Style="{StaticResource CardBorder}">
+                            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
                                 <StackPanel>
                                     <TextBlock Text="{DynamicResource LauncherUpdatesTitle}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4" />
                                     <TextBlock Text="{Binding UpdateStatusText}" Foreground="{DynamicResource TextMuted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,12" />
@@ -1609,6 +1609,57 @@
                                         <Button Content="{DynamicResource BtnCheckUpdates}" Command="{Binding CheckUpdatesCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" />
                                         <Button Content="{DynamicResource BtnApplyUpdate}" Command="{Binding ApplyUpdateCommand}" IsEnabled="{Binding CanApplyUpdate}" Style="{StaticResource PrimaryButton}" />
                                     </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource CardBorder}" BorderBrush="{DynamicResource ErrorBannerBorder}">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource ResetSectionTitle}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                    <TextBlock Text="{DynamicResource ResetSectionSubtitle}"
+                                               Foreground="{DynamicResource TextMuted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,14" />
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource ResetModsTitle}" FontSize="13.5" FontWeight="SemiBold" />
+                                            <TextBlock Text="{DynamicResource ResetModsDesc}" Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="{DynamicResource BtnResetMods}" Command="{Binding ResetModsCommand}"
+                                                Style="{StaticResource FireButton}" VerticalAlignment="Center" MinWidth="120" />
+                                    </Grid>
+
+                                    <Border Height="1" Background="{DynamicResource BorderSubtle}" Margin="0,0,0,12" />
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource ResetMapsTitle}" FontSize="13.5" FontWeight="SemiBold" />
+                                            <TextBlock Text="{DynamicResource ResetMapsDesc}" Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="{DynamicResource BtnResetMaps}" Command="{Binding ResetMapsCommand}"
+                                                Style="{StaticResource FireButton}" VerticalAlignment="Center" MinWidth="120" />
+                                    </Grid>
+
+                                    <Border Height="1" Background="{DynamicResource BorderSubtle}" Margin="0,0,0,12" />
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{DynamicResource ResetSettingsTitle}" FontSize="13.5" FontWeight="SemiBold" />
+                                            <TextBlock Text="{DynamicResource ResetSettingsDesc}" Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="{DynamicResource BtnResetSettings}" Command="{Binding ResetSettingsCommand}"
+                                                Style="{StaticResource SecondaryButton}" VerticalAlignment="Center" MinWidth="120" />
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

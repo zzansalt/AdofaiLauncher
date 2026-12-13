@@ -461,6 +461,60 @@ public sealed class ModService
         }
     }
 
+    public OperationResult ResetAllMods(string gamePath, bool isGameRunning)
+    {
+        if (isGameRunning)
+            return OperationResult.Fail(CoreStrings.T("Cannot reset mods while the game is running.", "게임이 실행 중일 때는 모드를 초기화할 수 없습니다."));
+
+        try
+        {
+            var removedCount = 0;
+            var validation = _gamePathService.ValidateGamePath(gamePath);
+            if (validation.IsValid)
+            {
+                var modsDir = Path.Combine(validation.NormalizedPath, "Mods");
+                if (Directory.Exists(modsDir))
+                {
+                    foreach (var dir in Directory.GetDirectories(modsDir))
+                    {
+                        Directory.Delete(dir, recursive: true);
+                        removedCount++;
+                    }
+
+                    foreach (var file in Directory.GetFiles(modsDir))
+                        File.Delete(file);
+                }
+
+                if (validation.DataDirectoryPath is not null)
+                    UmmParamsStore.ClearAllModStates(validation.DataDirectoryPath);
+            }
+
+            if (Directory.Exists(_paths.ModStoreDirectory))
+            {
+                foreach (var dir in Directory.GetDirectories(_paths.ModStoreDirectory))
+                    Directory.Delete(dir, recursive: true);
+                foreach (var file in Directory.GetFiles(_paths.ModStoreDirectory))
+                    File.Delete(file);
+            }
+            Directory.CreateDirectory(_paths.ModStoreDirectory);
+
+            var metadata = LoadMetadata();
+            var trackedCount = metadata.Mods.Count;
+            SaveMetadata(new ModsMetadataDocument());
+
+            var total = Math.Max(removedCount, trackedCount);
+            _logger.Info("Mods", CoreStrings.T($"Reset all installed mods ({total} removed).", $"설치된 모드 전체 초기화 완료 ({total}개 제거)"));
+            return OperationResult.Ok(CoreStrings.T(
+                "All installed mods have been reset.",
+                "설치된 모드를 모두 초기화했습니다."));
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Mods", CoreStrings.T("Failed to reset installed mods.", "설치된 모드 초기화 실패"), ex);
+            return OperationResult.Fail(CoreStrings.T("Failed to reset installed mods.", "모드 초기화 중 오류가 발생했습니다."), ex.Message);
+        }
+    }
+
     private static List<(string RootDir, string InfoJsonPath)> DiscoverModRoots(string extractDir)
     {
         var roots = FindTopLevelInfoJsonRoots(extractDir);

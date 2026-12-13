@@ -335,6 +335,22 @@ public sealed class InstanceService
         }
     }
 
+    public void ClearAllInstanceMods()
+    {
+        foreach (var cfg in GetAllInstances())
+        {
+            if (cfg.Mods.Count > 0)
+            {
+                cfg.Mods.Clear();
+                SaveInstanceConfig(cfg);
+            }
+
+            var modConfigsRoot = _paths.GetInstanceModConfigsDirectory(cfg.Id);
+            if (Directory.Exists(modConfigsRoot))
+                Directory.Delete(modConfigsRoot, recursive: true);
+        }
+    }
+
     private void CaptureCurrentModConfigs(string instanceId, string gameModsDir)
     {
         var cfg = LoadInstanceConfig(instanceId);

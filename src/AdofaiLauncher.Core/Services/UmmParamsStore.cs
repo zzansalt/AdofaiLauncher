@@ -101,6 +101,30 @@ public static class UmmParamsStore
         File.Move(tempPath, path, overwrite: true);
     }
 
+    public static void ClearAllModStates(string dataDirectoryPath)
+    {
+        var path = GetParamsXmlPath(dataDirectoryPath);
+        if (!File.Exists(path))
+            return;
+
+        try
+        {
+            var doc = XDocument.Load(path);
+            var modParams = doc.Root?.Element("ModParams");
+            if (modParams is null || !modParams.HasElements)
+                return;
+
+            modParams.RemoveAll();
+            var tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
+            doc.Save(tempPath);
+            File.Move(tempPath, path, overwrite: true);
+        }
+        catch
+        {
+            // Preserve unreadable Params.xml rather than corrupting UMM settings.
+        }
+    }
+
     public static void EnsureDefaultUiFont(string dataDirectoryPath, string fontName = "Malgun Gothic")
     {
         var path = GetParamsXmlPath(dataDirectoryPath);

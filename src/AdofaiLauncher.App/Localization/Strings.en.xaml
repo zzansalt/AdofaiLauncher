@@ -182,6 +182,18 @@
     <sys:String x:Key="BtnRestoreBackup">Restore Backup ZIP</sys:String>
     <sys:String x:Key="DataPathFormat">Data Path: {0}</sys:String>
     <sys:String x:Key="LauncherUpdatesTitle">Launcher Updates</sys:String>
+    <sys:String x:Key="ResetSectionTitle">Reset Data</sys:String>
+    <sys:String x:Key="ResetSectionSubtitle">Clear installed mods, maps, or launcher settings. Original ADOFAI game files and UMM are never modified.</sys:String>
+    <sys:String x:Key="ResetModsTitle">Reset Installed Mods</sys:String>
+    <sys:String x:Key="ResetModsDesc">Removes all mods from the game Mods folder, launcher mod store, and instance mod lists.</sys:String>
+    <sys:String x:Key="BtnResetMods">Reset Mods</sys:String>
+    <sys:String x:Key="ResetMapsTitle">Reset Installed Maps</sys:String>
+    <sys:String x:Key="ResetMapsDesc">Deletes all custom maps downloaded or imported into AdofaiLauncher.</sys:String>
+    <sys:String x:Key="BtnResetMaps">Reset Maps</sys:String>
+    <sys:String x:Key="ResetSettingsTitle">Reset Launcher Settings</sys:String>
+    <sys:String x:Key="ResetSettingsDesc">Restores language, theme, catalog/API URLs, and launch options to defaults.</sys:String>
+    <sys:String x:Key="BtnResetSettings">Reset Settings</sys:String>
+    <sys:String x:Key="BtnReset">Reset</sys:String>
 
     <!-- Chart Picker & Dialogs -->
     <sys:String x:Key="ChartPickerTitle">Select Map File</sys:String>
@@ -196,6 +208,13 @@
     <sys:String x:Key="ConfirmDeleteMapBody">Are you sure you want to delete '{0}'?</sys:String>
     <sys:String x:Key="ConfirmDeleteInstanceTitle">Delete Instance</sys:String>
     <sys:String x:Key="ConfirmDeleteInstanceBody">Are you sure you want to delete '{0}'?&#10;Other instances and original game files will not be affected.</sys:String>
+    <sys:String x:Key="ConfirmResetModsTitle">Reset Installed Mods</sys:String>
+    <sys:String x:Key="ConfirmResetModsBody">Delete ALL installed mods from your Mods folder, launcher store, and instances?&#10;UMM loader and original game files will be preserved.</sys:String>
+    <sys:String x:Key="ConfirmResetMapsTitle">Reset Installed Maps</sys:String>
+    <sys:String x:Key="ConfirmResetMapsBody">Permanently delete ALL downloaded and imported maps in AdofaiLauncher?</sys:String>
+    <sys:String x:Key="ConfirmResetSettingsTitle">Reset Launcher Settings</sys:String>
+    <sys:String x:Key="ConfirmResetSettingsBody">Reset language, theme, endpoints, and launch options back to default values?&#10;Your installed mods, maps, and instances will not be deleted.</sys:String>
+    <sys:String x:Key="ToastSettingsReset">Launcher settings reset to defaults</sys:String>
     <sys:String x:Key="UpdatePopupTitle">Update Available</sys:String>
     <sys:String x:Key="UpdatePopupBody">A new version (v{0}) is available.&#10;Download and restart the launcher now?</sys:String>
     <sys:String x:Key="WhatsNewBadge">What's New</sys:String>

@@ -282,6 +282,9 @@ public sealed partial class MainViewModel : ObservableObject
         QuickLaunchInstanceCommand = new RelayCommand(p => QuickLaunchInstance(p as InstanceConfig));
 
         SaveLauncherSettingsCommand = new RelayCommand(SaveLauncherSettings);
+        ResetModsCommand = new RelayCommand(ResetMods);
+        ResetMapsCommand = new RelayCommand(ResetMaps);
+        ResetSettingsCommand = new RelayCommand(ResetSettings);
         ExportBackupCommand = new AsyncRelayCommand(ExportBackupAsync);
         RestoreBackupCommand = new AsyncRelayCommand(RestoreBackupAsync);
         CheckUpdatesCommand = new AsyncRelayCommand(CheckUpdatesAsync);
@@ -977,6 +980,9 @@ public sealed partial class MainViewModel : ObservableObject
     public RelayCommand QuickLaunchInstanceCommand { get; }
 
     public RelayCommand SaveLauncherSettingsCommand { get; }
+    public RelayCommand ResetModsCommand { get; }
+    public RelayCommand ResetMapsCommand { get; }
+    public RelayCommand ResetSettingsCommand { get; }
     public AsyncRelayCommand ExportBackupCommand { get; }
     public AsyncRelayCommand RestoreBackupCommand { get; }
     public AsyncRelayCommand CheckUpdatesCommand { get; }
@@ -2377,6 +2383,98 @@ public sealed partial class MainViewModel : ObservableObject
         _settings.Language = SelectedLanguage.Code;
         _settingsService.Save(_settings);
         NotifyStatus(Loc.Get("ToastSettingsSaved"));
+    }
+
+    private void ResetMods()
+    {
+        OpenConfirmModal(
+            Loc.Get("ConfirmResetModsTitle"),
+            Loc.Get("ConfirmResetModsBody"),
+            Loc.Get("BtnReset"),
+            () =>
+            {
+                ClearError();
+                var res = _modService.ResetAllMods(GamePath, IsGameRunning);
+                if (!res.Success)
+                {
+                    SetError(res.Message, res.ErrorDetail);
+                    return;
+                }
+
+                _instanceService.ClearAllInstanceMods();
+                if (_detailInstalledMod is not null)
+                {
+                    _detailInstalledMod = null;
+                    if (_detailCatalogMod is null)
+                        HasSelectedModDetail = false;
+                }
+
+                RefreshLoaderStatus();
+                RefreshInstalledModsList();
+                RefreshInstances();
+                NotifyStatus(res.Message);
+            });
+    }
+
+    private void ResetMaps()
+    {
+        OpenConfirmModal(
+            Loc.Get("ConfirmResetMapsTitle"),
+            Loc.Get("ConfirmResetMapsBody"),
+            Loc.Get("BtnReset"),
+            () =>
+            {
+                ClearError();
+                var res = _mapService.ResetAllMaps();
+                if (!res.Success)
+                {
+                    SetError(res.Message, res.ErrorDetail);
+                    return;
+                }
+
+                if (_detailInstalledMap is not null)
+                {
+                    _detailInstalledMap = null;
+                    HasSelectedMapDetail = false;
+                }
+
+                RefreshInstalledMaps();
+                NotifyStatus(res.Message);
+            });
+    }
+
+    private void ResetSettings()
+    {
+        OpenConfirmModal(
+            Loc.Get("ConfirmResetSettingsTitle"),
+            Loc.Get("ConfirmResetSettingsBody"),
+            Loc.Get("BtnReset"),
+            () =>
+            {
+                ClearError();
+                var preservedActiveInstance = _settings.ActiveInstanceId;
+                _settings = _settingsService.Reset(preserveLastSeenAppVersion: AppVersion);
+                _settings.ActiveInstanceId = preservedActiveInstance;
+
+                var detected = _gamePathService.AutoDetectGamePath();
+                if (detected.IsValid)
+                    _settings.GamePath = detected.NormalizedPath;
+
+                _settingsService.Save(_settings);
+
+                _initializing = true;
+                LoadFromSettings(_settings);
+                _applyTheme(_settings.IsDarkTheme);
+                _applyLanguage(_settings.Language);
+                _initializing = false;
+
+                RefreshLocalizedBindings();
+                ValidateCurrentGamePath();
+                RefreshLoaderStatus();
+                RefreshInstalledModsList();
+                RefreshInstances();
+                NotifyStatus(Loc.Get("ToastSettingsReset"));
+            });
     }
 
     private async Task ExportBackupAsync()

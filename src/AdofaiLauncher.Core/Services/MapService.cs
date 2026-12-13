@@ -261,6 +261,38 @@ public sealed class MapService
         return OperationResult.Ok(CoreStrings.T($"Deleted '{map.Title}'.", $"'{map.Title}' 맵을 삭제했습니다."));
     }
 
+    public OperationResult ResetAllMaps()
+    {
+        try
+        {
+            var metadata = LoadMetadata();
+            var count = metadata.Maps.Count;
+
+            if (Directory.Exists(_paths.MapStoreDirectory))
+            {
+                foreach (var dir in Directory.GetDirectories(_paths.MapStoreDirectory))
+                    Directory.Delete(dir, recursive: true);
+                foreach (var file in Directory.GetFiles(_paths.MapStoreDirectory))
+                    File.Delete(file);
+            }
+            Directory.CreateDirectory(_paths.MapStoreDirectory);
+
+            if (File.Exists(_paths.PendingMapLaunchFile))
+                File.Delete(_paths.PendingMapLaunchFile);
+
+            SaveMetadata(new MapsMetadataDocument());
+            _logger.Info("Maps", CoreStrings.T($"Reset all installed maps ({count} removed).", $"설치된 맵 전체 초기화 완료 ({count}개 제거)"));
+            return OperationResult.Ok(CoreStrings.T(
+                "All installed maps have been reset.",
+                "설치된 맵을 모두 초기화했습니다."));
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Maps", CoreStrings.T("Failed to reset installed maps.", "설치된 맵 초기화 실패"), ex);
+            return OperationResult.Fail(CoreStrings.T("Failed to reset installed maps.", "맵 초기화 중 오류가 발생했습니다."), ex.Message);
+        }
+    }
+
     public string GetMapEntryFullPath(InstalledMapRecord map) =>
         Path.Combine(_paths.GetMapStorePath(map.FolderName), map.RelativeEntryFile);
 

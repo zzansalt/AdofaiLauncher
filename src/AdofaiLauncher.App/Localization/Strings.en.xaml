@@ -155,6 +155,7 @@
     <sys:String x:Key="BtnSaveConfig">Save Config</sys:String>
     <sys:String x:Key="BtnManageVersions">Manage Versions</sys:String>
     <sys:String x:Key="LabelGameVersion">Game Version</sys:String>
+    <sys:String x:Key="CheckEnableInstanceUmm">Enable UMM mod loader for this instance (uncheck for clean vanilla launch)</sys:String>
     <sys:String x:Key="BtnAddManageVersions">Add / Manage</sys:String>
     <sys:String x:Key="VersionModalTitle">Game Versions</sys:String>
     <sys:String x:Key="VersionModalSubtitle">Download public or private Steam branches via SteamCMD, or link existing local ADOFAI folders. Default is the public Steam install.</sys:String>

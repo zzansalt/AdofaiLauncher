@@ -19,6 +19,7 @@ public sealed class LauncherPaths
     public string StoreDirectory => Path.Combine(DataRoot, "store");
     public string ModStoreDirectory => Path.Combine(StoreDirectory, "mods");
     public string MapStoreDirectory => Path.Combine(StoreDirectory, "maps");
+    public string UmmStoreDirectory => Path.Combine(StoreDirectory, "umm");
     public string VersionsDirectory => Path.Combine(DataRoot, "versions");
     public string VersionsMetadataFile => Path.Combine(VersionsDirectory, "versions.json");
     public string SteamCmdDirectory => Path.Combine(DataRoot, "tools", "steamcmd");
@@ -39,6 +40,7 @@ public sealed class LauncherPaths
         Directory.CreateDirectory(InstancesDirectory);
         Directory.CreateDirectory(ModStoreDirectory);
         Directory.CreateDirectory(MapStoreDirectory);
+        Directory.CreateDirectory(UmmStoreDirectory);
         Directory.CreateDirectory(VersionsDirectory);
         Directory.CreateDirectory(LogsDirectory);
         Directory.CreateDirectory(TempDirectory);

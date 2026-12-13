@@ -176,6 +176,9 @@ public sealed class ModLoaderService
             };
             JsonStore.SaveAtomic(manifestPath, manifest);
 
+            // Cache deployed UMM files in shared store so per-instance UMM toggling works instantly offline.
+            CacheUmmToStore(validation.NormalizedPath, manifest);
+
             var newStatus = GetStatus(validation.NormalizedPath);
             _logger.Info("ModLoader", CoreStrings.T($"{operationName} complete: v{finalVersion}", $"{operationName} 완료: v{finalVersion}"));
             return OperationResult<ModLoaderStatus>.Ok(newStatus,
@@ -223,13 +226,21 @@ public sealed class ModLoaderService
             }
             else
             {
-                // Fallback: remove only standard Doorstop & UMM files, never touching game files or Mods/.
+                // Fallback: remove only standard Doorstop & UMM files, preserving game files, Mods/, and Params.xml.
                 var winhttp = Path.Combine(validation.NormalizedPath, "winhttp.dll");
                 var doorstop = Path.Combine(validation.NormalizedPath, "doorstop_config.ini");
                 if (File.Exists(winhttp)) File.Delete(winhttp);
                 if (File.Exists(doorstop)) File.Delete(doorstop);
                 if (Directory.Exists(ummManagedDir))
-                    Directory.Delete(ummManagedDir, recursive: true);
+                {
+                    foreach (var file in Directory.GetFiles(ummManagedDir))
+                    {
+                        var name = Path.GetFileName(file);
+                        if (name.Equals("Params.xml", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        File.Delete(file);
+                    }
+                }
             }
 
             if (Directory.Exists(ummManagedDir) && !Directory.EnumerateFileSystemEntries(ummManagedDir).Any())
@@ -244,6 +255,157 @@ public sealed class ModLoaderService
             _logger.Error("ModLoader", CoreStrings.T("Failed to uninstall UMM loader", "UMM 로더 제거 실패"), ex);
             return OperationResult<ModLoaderStatus>.Fail(CoreStrings.T("Failed to uninstall UMM loader.", "UMM 로더 제거 중 오류가 발생했습니다."), ex.Message);
         }
+    }
+
+    public bool HasCachedUmmStore() =>
+        File.Exists(Path.Combine(_paths.UmmStoreDirectory, "winhttp.dll")) &&
+        File.Exists(Path.Combine(_paths.UmmStoreDirectory, "UnityModManager", "UnityModManager.dll"));
+
+    public OperationResult<ModLoaderStatus> ApplyInstanceUmmState(string gamePath, bool enableUmm, bool isGameRunning)
+    {
+        if (isGameRunning)
+            return OperationResult<ModLoaderStatus>.Fail(CoreStrings.T("Cannot change UMM state while the game is running.", "게임이 실행 중일 때는 UMM 상태를 변경할 수 없습니다."));
+
+        var validation = _gamePathService.ValidateGamePath(gamePath);
+        if (!validation.IsValid || validation.DataDirectoryPath is null)
+            return OperationResult<ModLoaderStatus>.Fail(validation.Message);
+
+        var current = GetStatus(validation.NormalizedPath);
+        if (!enableUmm)
+        {
+            // Cache current UMM files into store before disabling so another instance with UMM ON can restore them instantly.
+            if (current.State == ModLoaderState.Installed && !HasCachedUmmStore())
+                CacheInstalledUmmFromGame(validation.NormalizedPath, validation.DataDirectoryPath);
+
+            if (current.State == ModLoaderState.NotInstalled)
+                return OperationResult<ModLoaderStatus>.Ok(current, CoreStrings.T("UMM disabled for this instance.", "이 인스턴스는 UMM 비활성화 상태입니다."));
+
+            return Uninstall(validation.NormalizedPath, isGameRunning: false);
+        }
+
+        // Instance wants UMM enabled: deploy from shared store if missing.
+        if (current.State == ModLoaderState.Installed)
+        {
+            if (!HasCachedUmmStore())
+                CacheInstalledUmmFromGame(validation.NormalizedPath, validation.DataDirectoryPath);
+            return OperationResult<ModLoaderStatus>.Ok(current, CoreStrings.T("UMM is active.", "UMM이 활성화되어 있습니다."));
+        }
+
+        if (!HasCachedUmmStore())
+            return OperationResult<ModLoaderStatus>.Ok(current, CoreStrings.T("UMM is not yet installed. Install UMM in the Mods tab.", "UMM이 아직 설치되지 않았습니다. 모드 관리 탭에서 UMM을 설치해 주세요."));
+
+        try
+        {
+            var storeRoot = _paths.UmmStoreDirectory;
+            var storeUmmDir = Path.Combine(storeRoot, "UnityModManager");
+            var targetUmmDir = Path.Combine(validation.DataDirectoryPath, "Managed", "UnityModManager");
+            var modsDir = Path.Combine(validation.NormalizedPath, "Mods");
+            Directory.CreateDirectory(targetUmmDir);
+            Directory.CreateDirectory(modsDir);
+
+            var installedRelativeFiles = new List<string>();
+            foreach (var file in Directory.GetFiles(storeUmmDir))
+            {
+                var fileName = Path.GetFileName(file);
+                if (fileName.Equals("Params.xml", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.Equals(ManifestFileName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var dest = Path.Combine(targetUmmDir, fileName);
+                File.Copy(file, dest, overwrite: true);
+                installedRelativeFiles.Add(Path.GetRelativePath(validation.NormalizedPath, dest));
+            }
+
+            UmmParamsStore.EnsureDefaultUiFont(validation.DataDirectoryPath, "Malgun Gothic");
+
+            var winhttpDest = Path.Combine(validation.NormalizedPath, "winhttp.dll");
+            File.Copy(Path.Combine(storeRoot, "winhttp.dll"), winhttpDest, overwrite: true);
+            installedRelativeFiles.Add("winhttp.dll");
+
+            var dataFolderName = Path.GetFileName(validation.DataDirectoryPath);
+            var doorstopDest = Path.Combine(validation.NormalizedPath, "doorstop_config.ini");
+            File.WriteAllText(doorstopDest, BuildDoorstopConfig(dataFolderName));
+            installedRelativeFiles.Add("doorstop_config.ini");
+
+            var version = ReadFileVersion(Path.Combine(targetUmmDir, "UnityModManager.dll")) ?? "cached";
+            var manifestPath = Path.Combine(targetUmmDir, ManifestFileName);
+            installedRelativeFiles.Add(Path.GetRelativePath(validation.NormalizedPath, manifestPath));
+            JsonStore.SaveAtomic(manifestPath, new UmmLauncherManifest
+            {
+                Version = version,
+                InstalledAtUtc = DateTimeOffset.UtcNow,
+                InstalledFiles = installedRelativeFiles.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+            });
+
+            var deployedStatus = GetStatus(validation.NormalizedPath);
+            _logger.Info("ModLoader", CoreStrings.T($"Deployed UMM from store for instance (v{version}).", $"인스턴스용 UMM을 저장소에서 자동 적용했습니다 (v{version})."));
+            return OperationResult<ModLoaderStatus>.Ok(deployedStatus, CoreStrings.T("Enabled UMM for this instance.", "이 인스턴스에 UMM을 적용했습니다."));
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("ModLoader", CoreStrings.T("Failed to deploy cached UMM.", "저장된 UMM 적용 실패"), ex);
+            return OperationResult<ModLoaderStatus>.Fail(CoreStrings.T("Failed to deploy UMM for this instance.", "인스턴스용 UMM 적용에 실패했습니다."), ex.Message);
+        }
+    }
+
+    private void CacheUmmToStore(string gameRoot, UmmLauncherManifest manifest)
+    {
+        try
+        {
+            var storeRoot = _paths.UmmStoreDirectory;
+            var storeUmmDir = Path.Combine(storeRoot, "UnityModManager");
+            Directory.CreateDirectory(storeUmmDir);
+
+            var winhttpSrc = Path.Combine(gameRoot, "winhttp.dll");
+            if (File.Exists(winhttpSrc))
+                File.Copy(winhttpSrc, Path.Combine(storeRoot, "winhttp.dll"), overwrite: true);
+
+            foreach (var relPath in manifest.InstalledFiles)
+            {
+                var src = Path.Combine(gameRoot, relPath);
+                if (!File.Exists(src))
+                    continue;
+                var fileName = Path.GetFileName(src);
+                if (fileName.Equals("winhttp.dll", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.Equals("doorstop_config.ini", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.Equals(ManifestFileName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                File.Copy(src, Path.Combine(storeUmmDir, fileName), overwrite: true);
+            }
+        }
+        catch
+        {
+            // Non-fatal: online install already succeeded.
+        }
+    }
+
+    private void CacheInstalledUmmFromGame(string gameRoot, string dataDir)
+    {
+        try
+        {
+            var storeRoot = _paths.UmmStoreDirectory;
+            var storeUmmDir = Path.Combine(storeRoot, "UnityModManager");
+            Directory.CreateDirectory(storeUmmDir);
+
+            var winhttpSrc = Path.Combine(gameRoot, "winhttp.dll");
+            if (File.Exists(winhttpSrc))
+                File.Copy(winhttpSrc, Path.Combine(storeRoot, "winhttp.dll"), overwrite: true);
+
+            var ummManagedDir = Path.Combine(dataDir, "Managed", "UnityModManager");
+            if (Directory.Exists(ummManagedDir))
+            {
+                foreach (var file in Directory.GetFiles(ummManagedDir))
+                {
+                    var name = Path.GetFileName(file);
+                    if (name.Equals("Params.xml", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals(ManifestFileName, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    File.Copy(file, Path.Combine(storeUmmDir, name), overwrite: true);
+                }
+            }
+        }
+        catch { }
     }
 
     private Task<(string Url, string? Version)> ResolveDownloadSourceAsync(string? customUrl, CancellationToken ct)

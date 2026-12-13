@@ -12,6 +12,7 @@ public sealed class InstanceService
     private readonly GamePathService _gamePathService;
     private readonly GameProcessService _gameProcessService;
     private readonly ModService _modService;
+    private readonly ModLoaderService? _modLoaderService;
     private readonly FileLogger _logger;
 
     public InstanceService(
@@ -19,12 +20,14 @@ public sealed class InstanceService
         GamePathService gamePathService,
         GameProcessService gameProcessService,
         ModService modService,
-        FileLogger logger)
+        FileLogger logger,
+        ModLoaderService? modLoaderService = null)
     {
         _paths = paths;
         _gamePathService = gamePathService;
         _gameProcessService = gameProcessService;
         _modService = modService;
+        _modLoaderService = modLoaderService;
         _logger = logger;
     }
 
@@ -147,6 +150,7 @@ public sealed class InstanceService
         cloned.GameVersionId = string.IsNullOrWhiteSpace(sourceConfig.GameVersionId)
             ? GameVersionIds.DefaultPublic
             : sourceConfig.GameVersionId;
+        cloned.EnableUmm = sourceConfig.EnableUmm;
         cloned.Mods = sourceConfig.Mods
             .Select(m => new InstanceModEntry
             {
@@ -250,9 +254,18 @@ public sealed class InstanceService
             foreach (var modDir in Directory.GetDirectories(gameModsDir))
             {
                 var folderName = Path.GetFileName(modDir);
-                var isManaged = File.Exists(Path.Combine(modDir, ModService.ManagedMarkerFile));
+                var markerPath = Path.Combine(modDir, ModService.ManagedMarkerFile);
+                var isManaged = File.Exists(markerPath);
                 if (isManaged && !targetFolderSet.Contains(folderName))
+                {
+                    // Ensure the mod binary exists in the shared store before removing it from game Mods/.
+                    var markerModId = File.ReadAllText(markerPath).Trim();
+                    var storeBackupDir = _paths.GetModStorePath(string.IsNullOrWhiteSpace(markerModId) ? folderName : markerModId);
+                    if (!Directory.Exists(storeBackupDir))
+                        ZipSafety.CopyDirectory(modDir, storeBackupDir);
+
                     Directory.Delete(modDir, recursive: true);
+                }
             }
 
             // 3. Deploy target instance's mods from shared store (no game duplication; single mod binary store).
@@ -291,6 +304,14 @@ public sealed class InstanceService
             // 4. Sync UMM Params.xml to reflect target instance's enabled states.
             if (enabledStates.Count > 0)
                 UmmParamsStore.WriteEnabledStates(validation.DataDirectoryPath, enabledStates);
+
+            // 5. Apply per-instance UMM loader state (enable from cache or disable cleanly without deleting Mods/).
+            if (_modLoaderService is not null)
+            {
+                var ummRes = _modLoaderService.ApplyInstanceUmmState(validation.NormalizedPath, targetConfig.EnableUmm, isGameRunning);
+                if (!ummRes.Success)
+                    return OperationResult.Fail(ummRes.Message, ummRes.ErrorDetail);
+            }
 
             _logger.Info("Instances", CoreStrings.T($"Switched to instance: {targetConfig.Name} ({targetConfig.Mods.Count} mods)", $"인스턴스 전환 완료: {targetConfig.Name} (모드 {targetConfig.Mods.Count}개 적용)"));
             return OperationResult.Ok(CoreStrings.T($"Switched to '{targetConfig.Name}'.", $"'{targetConfig.Name}' 인스턴스로 전환했습니다."));

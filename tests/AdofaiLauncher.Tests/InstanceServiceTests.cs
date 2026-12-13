@@ -307,4 +307,66 @@ public sealed class InstanceServiceTests
             Assert.Contains("CONPTY_SMOKE_OK", captured.ToString());
         }
     }
+
+    [Fact]
+    public async Task PerInstanceUmmAndMods_PreserveModsOnUmmUninstallAndInstanceSwitch()
+    {
+        using var ws = new TestWorkspace();
+        using var http = new HttpClient();
+        var pathService = new GamePathService(ws.Logger);
+        var processService = new GameProcessService(pathService, ws.Logger);
+        var modLoader = new ModLoaderService(pathService, ws.Paths, http, ws.Logger);
+        var modService = new ModService(pathService, ws.Paths, http, ws.Logger);
+        var instanceService = new InstanceService(ws.Paths, pathService, processService, modService, ws.Logger, modLoader);
+
+        // Install UMM once -> cached into shared store/umm.
+        var ummZip = ws.CreateZip("umm-test.zip", new Dictionary<string, string>
+        {
+            ["UnityModManagerInstaller/winhttp_x64.dll"] = "DOORSTOP",
+            ["UnityModManagerInstaller/UnityModManager.dll"] = "UMM_DLL"
+        });
+        Assert.True((await modLoader.InstallOrUpdateAsync(ws.FakeGameDir, isUpdate: false, isGameRunning: false, customPackageSource: ummZip)).Success);
+        Assert.True(modLoader.HasCachedUmmStore());
+
+        // Install a mod into Modded instance.
+        var modZip = ws.CreateZip("KeepMod.zip", new Dictionary<string, string>
+        {
+            ["KeepMod/Info.json"] = """{"Id":"KeepMod","DisplayName":"Keep Mod","Version":"1.0.0"}""",
+            ["KeepMod/KeepMod.dll"] = "MOD_DLL"
+        });
+        var modInstall = await modService.InstallFromZipAsync(ws.FakeGameDir, modZip, isGameRunning: false);
+        Assert.True(modInstall.Success);
+
+        var moddedInst = instanceService.CreateInstance("Modded").Data!;
+        moddedInst.EnableUmm = true;
+        moddedInst.Mods.Add(new InstanceModEntry { ModId = "KeepMod", FolderName = "KeepMod", Enabled = true });
+        instanceService.SaveInstanceConfig(moddedInst);
+
+        var vanillaInst = instanceService.CreateInstance("Vanilla").Data!;
+        vanillaInst.EnableUmm = false;
+        instanceService.SaveInstanceConfig(vanillaInst);
+
+        // Switch to Vanilla: UMM is removed cleanly, Mods/KeepMod is removed from game dir,
+        // BUT KeepMod MUST remain in shared store AND remain visible in GetInstalledMods!
+        Assert.True(instanceService.SwitchInstance(vanillaInst.Id, moddedInst.Id, ws.FakeGameDir, isGameRunning: false).Success);
+        Assert.Equal(ModLoaderState.NotInstalled, modLoader.GetStatus(ws.FakeGameDir).State);
+        Assert.False(Directory.Exists(Path.Combine(ws.FakeGameDir, "Mods", "KeepMod")));
+        Assert.True(Directory.Exists(ws.Paths.GetModStorePath("KeepMod")));
+        var modsWhileVanilla = modService.GetInstalledMods(ws.FakeGameDir);
+        Assert.True(modsWhileVanilla.Success);
+        var keepModView = Assert.Single(modsWhileVanilla.Data!);
+        Assert.Equal("KeepMod", keepModView.Id);
+        Assert.False(keepModView.IsEnabled);
+
+        // Switch back to Modded: UMM is automatically restored from store/umm AND KeepMod is redeployed!
+        Assert.True(instanceService.SwitchInstance(moddedInst.Id, vanillaInst.Id, ws.FakeGameDir, isGameRunning: false).Success);
+        Assert.Equal(ModLoaderState.Installed, modLoader.GetStatus(ws.FakeGameDir).State);
+        Assert.True(File.Exists(Path.Combine(ws.FakeGameDir, "Mods", "KeepMod", "KeepMod.dll")));
+
+        // Manual UMM uninstall must preserve Mods/KeepMod AND Params.xml!
+        Assert.True(modLoader.Uninstall(ws.FakeGameDir, isGameRunning: false).Success);
+        Assert.True(File.Exists(Path.Combine(ws.FakeGameDir, "Mods", "KeepMod", "KeepMod.dll")));
+        Assert.True(File.Exists(UmmParamsStore.GetParamsXmlPath(ws.FakeDataDir)));
+        Assert.Single(modService.GetInstalledMods(ws.FakeGameDir).Data!);
+    }
 }

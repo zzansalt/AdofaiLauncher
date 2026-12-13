@@ -206,6 +206,7 @@ public sealed partial class MainViewModel : ObservableObject
     private string _instanceSearchQuery = string.Empty;
     private string _editInstanceName = string.Empty;
     private GameVersionItemVm? _selectedInstanceGameVersion;
+    private bool _editInstanceEnableUmm = true;
     private string _editInstanceLaunchArgs = string.Empty;
     private string _editInstanceNotes = string.Empty;
 
@@ -856,6 +857,7 @@ public sealed partial class MainViewModel : ObservableObject
         get => _selectedInstanceGameVersion;
         set => SetProperty(ref _selectedInstanceGameVersion, value);
     }
+    public bool EditInstanceEnableUmm { get => _editInstanceEnableUmm; set => SetProperty(ref _editInstanceEnableUmm, value); }
     public string EditInstanceLaunchArgs { get => _editInstanceLaunchArgs; set => SetProperty(ref _editInstanceLaunchArgs, value); }
     public string EditInstanceNotes { get => _editInstanceNotes; set => SetProperty(ref _editInstanceNotes, value); }
 
@@ -1557,6 +1559,17 @@ public sealed partial class MainViewModel : ObservableObject
                 return;
             }
 
+            if (!string.IsNullOrWhiteSpace(_settings.ActiveInstanceId))
+            {
+                var activeInst = _instanceService.LoadInstanceConfig(_settings.ActiveInstanceId);
+                if (activeInst is not null && !activeInst.EnableUmm)
+                {
+                    activeInst.EnableUmm = true;
+                    _instanceService.SaveInstanceConfig(activeInst);
+                    RefreshInstances();
+                }
+            }
+
             NotifyStatus(res.Message);
         }
         finally
@@ -1575,9 +1588,27 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 ClearError();
                 var res = _modLoaderService.Uninstall(GetActiveGamePath(), IsGameRunning);
+                if (!res.Success)
+                {
+                    RefreshLoaderStatus();
+                    SetError(res.Message, res.ErrorDetail);
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(_settings.ActiveInstanceId))
+                {
+                    var activeInst = _instanceService.LoadInstanceConfig(_settings.ActiveInstanceId);
+                    if (activeInst is not null && activeInst.EnableUmm)
+                    {
+                        activeInst.EnableUmm = false;
+                        _instanceService.SaveInstanceConfig(activeInst);
+                    }
+                }
+
                 RefreshLoaderStatus();
-                if (!res.Success) SetError(res.Message, res.ErrorDetail);
-                else NotifyStatus(res.Message);
+                RefreshInstalledModsList();
+                RefreshInstances();
+                NotifyStatus(res.Message);
             });
     }
 
@@ -1643,12 +1674,9 @@ public sealed partial class MainViewModel : ObservableObject
     {
         _allInstalledMods = [];
         var activePath = GetActiveGamePath();
-        if (_gamePathService.ValidateGamePath(activePath).IsValid)
-        {
-            var res = _modService.GetInstalledMods(activePath, _allCatalogMods);
-            if (res.Success && res.Data is not null)
-                _allInstalledMods = res.Data.ToList();
-        }
+        var res = _modService.GetInstalledMods(activePath, _allCatalogMods);
+        if (res.Success && res.Data is not null)
+            _allInstalledMods = res.Data.ToList();
 
         RaisePropertyChanged(nameof(InstalledModsTabLabel));
         FilterInstalledMods();
@@ -1862,6 +1890,17 @@ public sealed partial class MainViewModel : ObservableObject
                 {
                     entry.Enabled = newState;
                     _instanceService.SaveInstanceConfig(inst);
+                }
+                else if (newState)
+                {
+                    inst.Mods.Add(new InstanceModEntry
+                    {
+                        ModId = mod.Id,
+                        FolderName = mod.FolderName,
+                        Enabled = true
+                    });
+                    _instanceService.SaveInstanceConfig(inst);
+                    RefreshInstances();
                 }
             }
         }
@@ -2675,6 +2714,7 @@ public sealed partial class MainViewModel : ObservableObject
         var versionId = string.IsNullOrWhiteSpace(instance.GameVersionId) ? GameVersionIds.DefaultPublic : instance.GameVersionId;
         SelectedInstanceGameVersion = AvailableGameVersions.FirstOrDefault(v => v.Id.Equals(versionId, StringComparison.OrdinalIgnoreCase))
             ?? AvailableGameVersions.FirstOrDefault();
+        EditInstanceEnableUmm = instance.EnableUmm;
         EditInstanceLaunchArgs = instance.LaunchArguments;
         EditInstanceNotes = instance.Notes;
 
@@ -2793,6 +2833,7 @@ public sealed partial class MainViewModel : ObservableObject
             Id = SelectedInstance.Id,
             Name = EditInstanceName.Trim(),
             GameVersionId = SelectedInstanceGameVersion?.Id ?? GameVersionIds.DefaultPublic,
+            EnableUmm = EditInstanceEnableUmm,
             LaunchArguments = EditInstanceLaunchArgs.Trim(),
             Notes = EditInstanceNotes.Trim(),
             Mods = SelectedInstanceMods
@@ -2816,6 +2857,8 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshInstances();
         if (string.Equals(_settings.ActiveInstanceId, updated.Id, StringComparison.OrdinalIgnoreCase))
         {
+            if (!IsGameRunning)
+                _ = _modLoaderService.ApplyInstanceUmmState(GetActiveGamePath(), updated.EnableUmm, isGameRunning: false);
             RefreshLoaderStatus();
             RefreshInstalledModsList();
         }
@@ -2848,7 +2891,7 @@ public sealed partial class MainViewModel : ObservableObject
         RaisePropertyChanged(nameof(ActiveInstanceDisplay));
         RefreshLoaderStatus();
         RefreshInstalledModsList();
-        var switchNotice = SelectedInstance.Mods.Count > 0 && !IsUmmInstalled
+        var switchNotice = SelectedInstance.EnableUmm && SelectedInstance.Mods.Count > 0 && !IsUmmInstalled
             ? CoreStrings.T($"{res.Message} (Install UMM in Mods tab to load mods on this version.)", $"{res.Message} (이 버전에 모드를 적용하려면 모드 관리 탭에서 UMM을 설치해 주세요.)")
             : res.Message;
         NotifyStatus(switchNotice);
@@ -2886,7 +2929,7 @@ public sealed partial class MainViewModel : ObservableObject
         RaisePropertyChanged(nameof(ActiveInstanceDisplay));
         RefreshLoaderStatus();
         RefreshInstalledModsList();
-        var switchNotice = target.Mods.Count > 0 && !IsUmmInstalled
+        var switchNotice = target.EnableUmm && target.Mods.Count > 0 && !IsUmmInstalled
             ? CoreStrings.T($"{res.Message} (Install UMM in Mods tab to load mods on this version.)", $"{res.Message} (이 버전에 모드를 적용하려면 모드 관리 탭에서 UMM을 설치해 주세요.)")
             : res.Message;
         NotifyStatus(switchNotice);

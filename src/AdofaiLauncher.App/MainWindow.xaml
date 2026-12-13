@@ -1466,6 +1466,7 @@
                                             <Button Grid.Column="1" Content="{DynamicResource BtnAddManageVersions}" Command="{Binding OpenVersionManagerModalCommand}"
                                                     Style="{StaticResource SecondaryButton}" />
                                         </Grid>
+                                        <CheckBox Content="{DynamicResource CheckEnableInstanceUmm}" IsChecked="{Binding EditInstanceEnableUmm}" Margin="0,0,0,10" />
                                         <TextBlock Text="{DynamicResource LabelLaunchArgs}" Foreground="{DynamicResource TextMuted}" FontSize="12" />
                                         <TextBox Text="{Binding EditInstanceLaunchArgs, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" />
                                         <TextBlock Text="{DynamicResource LabelNotes}" Foreground="{DynamicResource TextMuted}" FontSize="12" />

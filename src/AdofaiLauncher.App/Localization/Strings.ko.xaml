@@ -155,6 +155,7 @@
     <sys:String x:Key="BtnSaveConfig">구성 저장</sys:String>
     <sys:String x:Key="BtnManageVersions">게임 버전 관리</sys:String>
     <sys:String x:Key="LabelGameVersion">게임 버전</sys:String>
+    <sys:String x:Key="CheckEnableInstanceUmm">이 인스턴스에서 UMM 모드 로더 사용 (해제 시 순정 상태로 실행)</sys:String>
     <sys:String x:Key="BtnAddManageVersions">추가 / 관리</sys:String>
     <sys:String x:Key="VersionModalTitle">게임 버전 관리</sys:String>
     <sys:String x:Key="VersionModalSubtitle">SteamCMD로 공개·비공개 베타 버전을 다운로드하거나 이미 받아둔 로컬 얼불춤 폴더를 등록합니다. 기본값은 기본 공개 버전입니다.</sys:String>

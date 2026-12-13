@@ -285,6 +285,7 @@ public sealed class InstanceConfig
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string GameVersionId { get; set; } = GameVersionIds.DefaultPublic;
+    public bool EnableUmm { get; set; } = true;
     public string LaunchArguments { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
     public List<InstanceModEntry> Mods { get; set; } = [];

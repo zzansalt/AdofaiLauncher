@@ -41,19 +41,18 @@ public sealed class ModService
         IReadOnlyList<ModCatalogItem>? catalog = null)
     {
         var validation = _gamePathService.ValidateGamePath(gamePath);
-        if (!validation.IsValid || validation.DataDirectoryPath is null)
-            return OperationResult<IReadOnlyList<InstalledModView>>.Fail(validation.Message);
-
         var metadata = LoadMetadata();
-        var enabledStates = UmmParamsStore.ReadEnabledStates(validation.DataDirectoryPath);
-        var modsDir = Path.Combine(validation.NormalizedPath, "Mods");
+        var enabledStates = validation.IsValid && validation.DataDirectoryPath is not null
+            ? UmmParamsStore.ReadEnabledStates(validation.DataDirectoryPath)
+            : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var modsDir = validation.IsValid ? Path.Combine(validation.NormalizedPath, "Mods") : string.Empty;
         var catalogById = (catalog ?? []).ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
         var trackedById = metadata.Mods.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
 
         var results = new List<InstalledModView>();
         var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        if (Directory.Exists(modsDir))
+        if (!string.IsNullOrEmpty(modsDir) && Directory.Exists(modsDir))
         {
             foreach (var dir in Directory.GetDirectories(modsDir))
             {
@@ -98,6 +97,41 @@ public sealed class ModService
                     CatalogEntry = catalogItem
                 });
             }
+        }
+
+        // Also include launcher-managed mods stored in the shared mod store (e.g. inactive in the current instance or version)
+        // so installed mods never disappear when switching instances or uninstalling UMM.
+        foreach (var tracked in metadata.Mods)
+        {
+            if (!seenIds.Add(tracked.Id))
+                continue;
+
+            var storePath = _paths.GetModStorePath(tracked.Id);
+            if (!Directory.Exists(storePath))
+                continue;
+
+            catalogById.TryGetValue(tracked.Id, out var catalogItem);
+            var installedVersion = string.IsNullOrWhiteSpace(tracked.Version) ? "unknown" : tracked.Version;
+            var updateVersion = catalogItem is not null &&
+                !string.IsNullOrWhiteSpace(catalogItem.Version) &&
+                !string.Equals(catalogItem.Version, installedVersion, StringComparison.OrdinalIgnoreCase)
+                ? catalogItem.Version
+                : null;
+
+            results.Add(new InstalledModView
+            {
+                Id = tracked.Id,
+                FolderName = string.IsNullOrWhiteSpace(tracked.FolderName) ? LauncherPaths.SanitizeSegment(tracked.Id) : tracked.FolderName,
+                DisplayName = FirstNonEmpty(tracked.DisplayName, catalogItem?.Name, tracked.Id),
+                Version = installedVersion,
+                Author = FirstNonEmpty(tracked.Author, catalogItem?.Author, CoreStrings.T("Unknown", "알 수 없음")),
+                SourceName = FirstNonEmpty(tracked.SourceName, catalogItem?.SourceName, CoreStrings.T("Local", "로컬 설치")),
+                SourceUrl = FirstNonEmpty(tracked.SourceUrl, catalogItem?.SourceUrl, string.Empty),
+                IsEnabled = false,
+                IsManagedByLauncher = true,
+                AvailableUpdateVersion = updateVersion,
+                CatalogEntry = catalogItem
+            });
         }
 
         return OperationResult<IReadOnlyList<InstalledModView>>.Ok(
@@ -403,6 +437,21 @@ public sealed class ModService
 
         try
         {
+            if (enabled)
+            {
+                var metadata = LoadMetadata();
+                var tracked = metadata.Mods.FirstOrDefault(m => m.Id.Equals(modId, StringComparison.OrdinalIgnoreCase));
+                var folderName = tracked?.FolderName ?? LauncherPaths.SanitizeSegment(modId);
+                var gameModDir = Path.Combine(validation.NormalizedPath, "Mods", folderName);
+                var storePath = _paths.GetModStorePath(modId);
+                if (!Directory.Exists(gameModDir) && Directory.Exists(storePath))
+                {
+                    Directory.CreateDirectory(Path.Combine(validation.NormalizedPath, "Mods"));
+                    ZipSafety.CopyDirectory(storePath, gameModDir);
+                    File.WriteAllText(Path.Combine(gameModDir, ManagedMarkerFile), modId);
+                }
+            }
+
             UmmParamsStore.WriteEnabledState(validation.DataDirectoryPath, modId, enabled);
             _logger.Info("Mods", CoreStrings.T(
                 $"Mod state updated: {modId} -> {(enabled ? "Enabled" : "Disabled")}",

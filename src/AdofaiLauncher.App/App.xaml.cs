@@ -61,7 +61,7 @@ public partial class App : Application
         var modService = new ModService(gamePathService, paths, _httpClient, logger);
         ITufMapProvider tufMapProvider = new TufApiMapProvider(_httpClient);
         var mapService = new MapService(paths, gameProcessService, _httpClient, logger);
-        var instanceService = new InstanceService(paths, gamePathService, gameProcessService, modService, logger);
+        var instanceService = new InstanceService(paths, gamePathService, gameProcessService, modService, logger, modLoaderService);
         var branchPresetsPath = Path.Combine(AppContext.BaseDirectory, "Resources", "steam-branch-presets.json");
         var gameVersionService = new GameVersionService(paths, gamePathService, _httpClient, logger, branchPresetsPath);
         var devService = new DevEnvironmentService(gamePathService, gameProcessService, logger);

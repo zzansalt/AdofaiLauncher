@@ -602,6 +602,10 @@
                                                 </TextBlock.Style>
                                             </TextBlock>
                                         </Border>
+                                        <Border Background="{DynamicResource BadgeUpdateBg}" CornerRadius="5" Padding="7,2" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                Visibility="{Binding HasUmmUpdate, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{Binding UmmUpdateBadgeText}" Foreground="{DynamicResource BadgeUpdateFg}" FontSize="11" FontWeight="SemiBold" />
+                                        </Border>
                                     </StackPanel>
                                     <TextBlock Text="{Binding ModLoaderStatusText}" Foreground="{DynamicResource TextMuted}" FontSize="12.5" Margin="0,4,0,0" />
                                 </StackPanel>
@@ -610,8 +614,10 @@
                                             Visibility="{Binding IsUmmNotInstalled, Converter={StaticResource BoolToVis}}" />
                                     <Button Content="{Binding BridgeModButtonText}" Command="{Binding InstallBridgeModCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"
                                             Visibility="{Binding IsUmmInstalled, Converter={StaticResource BoolToVis}}" />
+                                    <Button Content="{DynamicResource BtnUpdate}" Command="{Binding UpdateUmmCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"
+                                            Visibility="{Binding HasUmmUpdate, Converter={StaticResource BoolToVis}}" />
                                     <Button Content="{DynamicResource BtnUpdate}" Command="{Binding UpdateUmmCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"
-                                            Visibility="{Binding IsUmmInstalled, Converter={StaticResource BoolToVis}}" />
+                                            Visibility="{Binding IsUmmInstalledWithoutUpdate, Converter={StaticResource BoolToVis}}" />
                                     <Button Content="{DynamicResource BtnUninstall}" Command="{Binding UninstallUmmCommand}" Style="{StaticResource FireButton}" Margin="0,0,8,0"
                                             Visibility="{Binding IsUmmInstalled, Converter={StaticResource BoolToVis}}" />
                                     <Button Content="{DynamicResource BtnRefresh}" Command="{Binding RefreshLoaderAndModsCommand}" Style="{StaticResource SecondaryButton}" />
@@ -726,9 +732,12 @@
                                                                 </Grid.ColumnDefinitions>
                                                                 <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
                                                                     <WrapPanel>
-                                                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13.5" />
+                                                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" />
                                                                         <TextBlock Text="{Binding Version, StringFormat=' v{0}'}" Foreground="{DynamicResource TextMuted}" Margin="4,0,8,0" FontSize="12" FontFamily="Consolas" VerticalAlignment="Center" />
-                                                                        <TextBlock Text="{Binding AvailableUpdateVersion, StringFormat='→ v{0}'}" Foreground="{StaticResource AccentBlue}" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" />
+                                                                        <Border Background="{DynamicResource BadgeUpdateBg}" CornerRadius="5" Padding="6,1" VerticalAlignment="Center"
+                                                                                Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}">
+                                                                            <TextBlock Text="{Binding AvailableUpdateVersion, StringFormat='→ v{0}'}" Foreground="{DynamicResource BadgeUpdateFg}" FontFamily="Consolas" FontWeight="SemiBold" FontSize="11" />
+                                                                        </Border>
                                                                     </WrapPanel>
                                                                     <TextBlock Foreground="{DynamicResource TextMuted}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,4,0,0">
                                                                         <Run Text="{DynamicResource LabelAuthorPrefix}" /><Run Text="{Binding Author}" />
@@ -759,6 +768,7 @@
                                                                     <Button Content="{DynamicResource BtnUpdate}"
                                                                             Command="{Binding DataContext.UpdateInstalledModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                             CommandParameter="{Binding}"
+                                                                            Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
                                                                             Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Padding="10,6" />
                                                                     <Button Content="{DynamicResource BtnDelete}"
                                                                             Command="{Binding DataContext.DeleteInstalledModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -821,6 +831,10 @@
                                                         <TextBlock Text="{Binding ModDetailName}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
                                                         <Border Background="{DynamicResource BadgeNeutralBg}" CornerRadius="5" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding ModDetailVersion, StringFormat='v{0}'}" Foreground="{DynamicResource BadgeNeutralFg}" FontFamily="Consolas" FontSize="11.5" FontWeight="SemiBold" />
+                                                        </Border>
+                                                        <Border Background="{DynamicResource BadgeUpdateBg}" CornerRadius="5" Padding="7,2" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                Visibility="{Binding HasModDetailUpdate, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock Text="{Binding ModDetailUpdateVersion, StringFormat='→ v{0}'}" Foreground="{DynamicResource BadgeUpdateFg}" FontFamily="Consolas" FontSize="11.5" FontWeight="SemiBold" />
                                                         </Border>
                                                     </WrapPanel>
                                                     <TextBlock Foreground="{DynamicResource TextSecondary}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0">

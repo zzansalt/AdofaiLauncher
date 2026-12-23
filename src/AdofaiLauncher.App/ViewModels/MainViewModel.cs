@@ -117,6 +117,8 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _isGameRunning;
     private string _modLoaderStatusText = string.Empty;
     private ModLoaderState _modLoaderState;
+    private string? _installedUmmVersion;
+    private string? _latestUmmVersion;
     private bool _isBridgeModInstalled;
 
     private string _statusMessage = string.Empty;
@@ -524,12 +526,23 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 RaisePropertyChanged(nameof(IsUmmInstalled));
                 RaisePropertyChanged(nameof(IsUmmNotInstalled));
+                RaiseUmmUpdateProperties();
             }
         }
     }
 
     public bool IsUmmInstalled => ModLoaderState == ModLoaderState.Installed;
     public bool IsUmmNotInstalled => ModLoaderState != ModLoaderState.Installed;
+    public bool HasUmmUpdate => IsUmmInstalled && VersionComparer.IsNewerVersion(_installedUmmVersion, _latestUmmVersion);
+    public bool IsUmmInstalledWithoutUpdate => IsUmmInstalled && !HasUmmUpdate;
+    public string UmmUpdateBadgeText => HasUmmUpdate ? Loc.Format("UmmUpdateBadgeFormat", _latestUmmVersion ?? string.Empty) : string.Empty;
+
+    private void RaiseUmmUpdateProperties()
+    {
+        RaisePropertyChanged(nameof(HasUmmUpdate));
+        RaisePropertyChanged(nameof(IsUmmInstalledWithoutUpdate));
+        RaisePropertyChanged(nameof(UmmUpdateBadgeText));
+    }
     public bool IsBridgeModInstalled
     {
         get => _isBridgeModInstalled;
@@ -714,6 +727,8 @@ public sealed partial class MainViewModel : ObservableObject
     public bool ModDetailCanInstall => _detailCatalogMod is not null && _detailInstalledMod is null;
     public bool ModDetailIsInstalled => _detailInstalledMod is not null;
     public bool ModDetailCanUpdate => _detailInstalledMod?.CatalogEntry is not null;
+    public bool HasModDetailUpdate => _detailInstalledMod?.HasUpdate == true;
+    public string? ModDetailUpdateVersion => _detailInstalledMod?.AvailableUpdateVersion;
     public string ModDetailToggleLabel => _detailInstalledMod?.IsEnabled == true ? Loc.Get("ModActiveLabel") : Loc.Get("ModDisabledLabel");
 
     public string TufSearchQuery { get => _tufSearchQuery; set => SetProperty(ref _tufSearchQuery, value); }
@@ -1294,6 +1309,7 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshGameVersions();
         RefreshInstances();
         RefreshLoaderStatus();
+        RaiseUmmUpdateProperties();
         RaisePropertyChanged(nameof(ThemeToggleLabel));
         RaisePropertyChanged(nameof(ThemeSwitchButtonText));
         RaisePropertyChanged(nameof(GameStatusDetailText));

@@ -8,7 +8,8 @@ namespace AdofaiLauncher.Core.Services;
 
 public sealed class ModLoaderService
 {
-    // Official UnityModManager.zip direct download from newman55/unity-mod-manager README & Korean ADOFAI guide.
+    // Primary official UMM release API (newman55/unity-mod-manager); Dropbox kept as offline/rate-limit fallback.
+    public const string OfficialGitHubLatestReleaseApiUrl = "https://api.github.com/repos/newman55/unity-mod-manager/releases/latest";
     public const string OfficialReleaseZipUrl = "https://www.dropbox.com/s/wz8x8e4onjdfdbm/UnityModManager.zip?dl=1";
     private const string ManifestFileName = "umm-launcher-manifest.json";
 
@@ -126,20 +127,24 @@ public sealed class ModLoaderService
             var installedRelativeFiles = new List<string>();
             var ummSourceDir = Path.GetDirectoryName(ummDllSource)!;
 
-            // Copy runtime UMM DLLs (including Harmony/1.2 compatibility DLLs if present).
-            foreach (var file in Directory.GetFiles(ummSourceDir, "*.dll", SearchOption.AllDirectories))
+            // Copy runtime UMM DLLs (root DLLs first so root 0Harmony.dll wins over Harmony/2.2/0Harmony.dll,
+            // while always overwriting older installed DLLs on update).
+            var copiedFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var candidateDlls = Directory.GetFiles(ummSourceDir, "*.dll", SearchOption.AllDirectories)
+                .OrderBy(f => string.Equals(Path.GetDirectoryName(f), ummSourceDir, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(f => f, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var file in candidateDlls)
             {
                 var fileName = Path.GetFileName(file);
                 if (fileName.StartsWith("winhttp", StringComparison.OrdinalIgnoreCase))
                     continue;
                 if (!RuntimeDllPrefixes.Any(prefix => fileName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
                     continue;
-
-                var dest = Path.Combine(ummManagedDir, fileName);
-                // Prefer root 0Harmony.dll over nested older versions when filenames collide.
-                if (File.Exists(dest) && !string.Equals(Path.GetDirectoryName(file), ummSourceDir, StringComparison.OrdinalIgnoreCase))
+                if (!copiedFileNames.Add(fileName))
                     continue;
 
+                var dest = Path.Combine(ummManagedDir, fileName);
                 File.Copy(file, dest, overwrite: true);
                 installedRelativeFiles.Add(Path.GetRelativePath(validation.NormalizedPath, dest));
             }
@@ -376,12 +381,84 @@ public sealed class ModLoaderService
         catch { }
     }
 
-    private Task<(string Url, string? Version)> ResolveDownloadSourceAsync(string? customUrl, CancellationToken ct)
+    public async Task<UmmReleaseInfo?> GetLatestReleaseAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, OfficialGitHubLatestReleaseApiUrl);
+            req.Headers.UserAgent.ParseAdd("AdofaiLauncher/1.0");
+            using var resp = await _httpClient.SendAsync(req, ct);
+            if (!resp.IsSuccessStatusCode)
+                return null;
+
+            return ParseLatestReleaseJson(await resp.Content.ReadAsStringAsync(ct));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static UmmReleaseInfo? ParseLatestReleaseJson(string releaseJson)
+    {
+        if (string.IsNullOrWhiteSpace(releaseJson))
+            return null;
+
+        using var doc = JsonDocument.Parse(releaseJson);
+        var root = doc.RootElement;
+        var tagName = root.TryGetProperty("tag_name", out var tagEl) && tagEl.ValueKind == JsonValueKind.String
+            ? VersionComparer.Normalize(tagEl.GetString())
+            : string.Empty;
+        var htmlUrl = root.TryGetProperty("html_url", out var htmlEl) && htmlEl.ValueKind == JsonValueKind.String
+            ? htmlEl.GetString() ?? string.Empty
+            : string.Empty;
+
+        string? installerZipUrl = null;
+        string? fallbackZipUrl = null;
+        if (root.TryGetProperty("assets", out var assetsEl) && assetsEl.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var asset in assetsEl.EnumerateArray())
+            {
+                if (!asset.TryGetProperty("browser_download_url", out var dlEl) || dlEl.ValueKind != JsonValueKind.String)
+                    continue;
+                var url = dlEl.GetString();
+                if (string.IsNullOrWhiteSpace(url) || !url.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var name = asset.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
+                    ? nameEl.GetString() ?? string.Empty
+                    : string.Empty;
+                if (name.Contains("UnityModManager", StringComparison.OrdinalIgnoreCase))
+                {
+                    installerZipUrl = url;
+                    break;
+                }
+
+                fallbackZipUrl ??= url;
+            }
+        }
+
+        var chosenUrl = installerZipUrl ?? fallbackZipUrl;
+        if (string.IsNullOrWhiteSpace(tagName) || string.IsNullOrWhiteSpace(chosenUrl))
+            return null;
+
+        return new UmmReleaseInfo(tagName, chosenUrl, htmlUrl);
+    }
+
+    private async Task<(string Url, string? Version)> ResolveDownloadSourceAsync(string? customUrl, CancellationToken ct)
     {
         if (!string.IsNullOrWhiteSpace(customUrl))
-            return Task.FromResult<(string, string?)>((customUrl.Trim(), null));
+            return (customUrl.Trim(), null);
 
-        return Task.FromResult<(string, string?)>((OfficialReleaseZipUrl, null));
+        var latest = await GetLatestReleaseAsync(ct);
+        if (latest is not null)
+            return (latest.DownloadUrl, latest.Version);
+
+        return (OfficialReleaseZipUrl, null);
     }
 
     private static string? FindBestDoorstopProxy(string extractDir)

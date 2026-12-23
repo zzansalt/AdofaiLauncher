@@ -46,8 +46,38 @@ public sealed class ModService
             ? UmmParamsStore.ReadEnabledStates(validation.DataDirectoryPath)
             : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         var modsDir = validation.IsValid ? Path.Combine(validation.NormalizedPath, "Mods") : string.Empty;
-        var catalogById = (catalog ?? []).ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
+        var catalogList = catalog ?? [];
+        var catalogById = catalogList
+            .GroupBy(c => c.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var catalogByNormalizedKey = catalogList
+            .Select(c => (Key: NormalizeLookupKey(c.Name), Item: c))
+            .Where(x => x.Key.Length > 0)
+            .GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Item, StringComparer.OrdinalIgnoreCase);
         var trackedById = metadata.Mods.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
+
+        ModCatalogItem? MatchCatalog(string id, string? displayName)
+        {
+            if (catalogById.TryGetValue(id, out var exact))
+                return exact;
+            var idKey = NormalizeLookupKey(id);
+            if (idKey.Length > 0 && catalogByNormalizedKey.TryGetValue(idKey, out var byIdNorm))
+                return byIdNorm;
+            var nameKey = NormalizeLookupKey(displayName);
+            if (nameKey.Length > 0 && catalogByNormalizedKey.TryGetValue(nameKey, out var byNameNorm))
+                return byNameNorm;
+            return null;
+        }
+
+        static string? ComputeUpdateVersion(string installedVersion, ModCatalogItem? catalogItem)
+        {
+            if (catalogItem is null)
+                return null;
+            return VersionComparer.IsNewerVersion(installedVersion, catalogItem.Version)
+                ? VersionComparer.Normalize(catalogItem.Version)
+                : null;
+        }
 
         var results = new List<InstalledModView>();
         var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -65,22 +95,20 @@ public sealed class ModService
                     continue;
 
                 trackedById.TryGetValue(id, out var tracked);
-                catalogById.TryGetValue(id, out var catalogItem);
+                var catalogItem = MatchCatalog(id, FirstNonEmpty(info?.DisplayName, tracked?.DisplayName));
 
-                var installedVersion = !string.IsNullOrWhiteSpace(info?.Version)
+                var rawInstalledVersion = !string.IsNullOrWhiteSpace(info?.Version)
                     ? info.Version
                     : (tracked?.Version ?? "unknown");
+                var normalizedInstalled = VersionComparer.Normalize(rawInstalledVersion);
+                var installedVersion = string.IsNullOrEmpty(normalizedInstalled) ? rawInstalledVersion.Trim() : normalizedInstalled;
 
                 var isManaged = tracked is not null || File.Exists(Path.Combine(dir, ManagedMarkerFile));
                 var author = FirstNonEmpty(tracked?.Author, info?.Author, catalogItem?.Author, CoreStrings.T("Unknown", "알 수 없음"));
                 var sourceName = FirstNonEmpty(tracked?.SourceName, catalogItem?.SourceName, CoreStrings.T("Local", "로컬 설치"));
                 var sourceUrl = FirstNonEmpty(tracked?.SourceUrl, catalogItem?.SourceUrl, info?.HomePage, info?.Repository, string.Empty);
 
-                var updateVersion = catalogItem is not null &&
-                    !string.IsNullOrWhiteSpace(catalogItem.Version) &&
-                    !string.Equals(catalogItem.Version, installedVersion, StringComparison.OrdinalIgnoreCase)
-                    ? catalogItem.Version
-                    : null;
+                var updateVersion = ComputeUpdateVersion(installedVersion, catalogItem);
 
                 results.Add(new InstalledModView
                 {
@@ -110,13 +138,11 @@ public sealed class ModService
             if (!Directory.Exists(storePath))
                 continue;
 
-            catalogById.TryGetValue(tracked.Id, out var catalogItem);
-            var installedVersion = string.IsNullOrWhiteSpace(tracked.Version) ? "unknown" : tracked.Version;
-            var updateVersion = catalogItem is not null &&
-                !string.IsNullOrWhiteSpace(catalogItem.Version) &&
-                !string.Equals(catalogItem.Version, installedVersion, StringComparison.OrdinalIgnoreCase)
-                ? catalogItem.Version
-                : null;
+            var catalogItem = MatchCatalog(tracked.Id, tracked.DisplayName);
+            var rawInstalledVersion = string.IsNullOrWhiteSpace(tracked.Version) ? "unknown" : tracked.Version;
+            var normalizedInstalled = VersionComparer.Normalize(rawInstalledVersion);
+            var installedVersion = string.IsNullOrEmpty(normalizedInstalled) ? rawInstalledVersion.Trim() : normalizedInstalled;
+            var updateVersion = ComputeUpdateVersion(installedVersion, catalogItem);
 
             results.Add(new InstalledModView
             {
@@ -790,6 +816,11 @@ public sealed class ModService
 
     private static string FirstNonEmpty(params string?[] values) =>
         values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? string.Empty;
+
+    private static string NormalizeLookupKey(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? string.Empty
+            : new string(value.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 
     private sealed class UmmModInfo
     {

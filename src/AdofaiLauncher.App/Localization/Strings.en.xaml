@@ -53,6 +53,7 @@
     <sys:String x:Key="BtnImportModZip">+ Import Mod ZIP</sys:String>
     <sys:String x:Key="UmmInstalledBadge">Installed</sys:String>
     <sys:String x:Key="UmmNotInstalledBadge">Not Installed</sys:String>
+    <sys:String x:Key="UmmUpdateBadgeFormat">→ v{0} available</sys:String>
     <sys:String x:Key="BtnInstallUmm">Install UMM</sys:String>
     <sys:String x:Key="BtnInstallBridge">Install Map Bridge</sys:String>
     <sys:String x:Key="BtnReinstallBridge">Reinstall Map Bridge</sys:String>

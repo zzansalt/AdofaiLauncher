@@ -12,9 +12,21 @@ public sealed partial class MainViewModel
     {
         var activePath = GetActiveGamePath();
         var status = _modLoaderService.GetStatus(activePath);
+        _installedUmmVersion = status.InstalledVersion;
         ModLoaderState = status.State;
         ModLoaderStatusText = status.Message;
         IsBridgeModInstalled = _modService.IsBridgeModInstalled(activePath);
+        RaiseUmmUpdateProperties();
+    }
+
+    private async Task CheckLatestUmmReleaseAsync()
+    {
+        var latest = await _modLoaderService.GetLatestReleaseAsync();
+        if (latest is null)
+            return;
+
+        _latestUmmVersion = latest.Version;
+        RaiseUmmUpdateProperties();
     }
 
     private void InstallBridgeMod()
@@ -107,6 +119,7 @@ public sealed partial class MainViewModel
     private async Task RefreshModsAndCatalogAsync()
     {
         RefreshLoaderStatus();
+        var ummCheckTask = CheckLatestUmmReleaseAsync();
         var catRes = await _modCatalogProvider.FetchCatalogAsync(ModCatalogUrl);
         if (catRes.Success && catRes.Data is not null)
         {
@@ -121,6 +134,7 @@ public sealed partial class MainViewModel
 
         RefreshInstalledModsList();
         PopulateInstanceEditor(SelectedInstance);
+        await ummCheckTask;
     }
 
     private void ApplyCatalogFilterAndPaging(bool resetPage)
@@ -259,6 +273,8 @@ public sealed partial class MainViewModel
         RaisePropertyChanged(nameof(ModDetailCanInstall));
         RaisePropertyChanged(nameof(ModDetailIsInstalled));
         RaisePropertyChanged(nameof(ModDetailCanUpdate));
+        RaisePropertyChanged(nameof(HasModDetailUpdate));
+        RaisePropertyChanged(nameof(ModDetailUpdateVersion));
         RaisePropertyChanged(nameof(ModDetailToggleLabel));
         RaisePropertyChanged(nameof(PlayMapButtonText));
     }

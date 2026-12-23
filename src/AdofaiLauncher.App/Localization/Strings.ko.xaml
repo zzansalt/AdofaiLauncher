@@ -53,6 +53,7 @@
     <sys:String x:Key="BtnImportModZip">+ 외부 모드 ZIP 설치</sys:String>
     <sys:String x:Key="UmmInstalledBadge">설치됨</sys:String>
     <sys:String x:Key="UmmNotInstalledBadge">미설치</sys:String>
+    <sys:String x:Key="UmmUpdateBadgeFormat">→ v{0} 업데이트 있음</sys:String>
     <sys:String x:Key="BtnInstallUmm">UMM 설치</sys:String>
     <sys:String x:Key="BtnInstallBridge">맵 연동 모드 설치</sys:String>
     <sys:String x:Key="BtnReinstallBridge">맵 연동 모드 재설치</sys:String>

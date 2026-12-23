@@ -375,4 +375,77 @@ public sealed class ModAndLoaderTests
         Assert.Equal("3.2.0-win", installed.Version);
         Assert.True(File.Exists(Path.Combine(ws.FakeGameDir, "Mods", "TUFHelper", "win", "bundle")));
     }
+
+    [Fact]
+    public void VersionComparer_ComparesSemVerAndIgnoresUnknownPlaceholders()
+    {
+        Assert.True(VersionComparer.IsNewerVersion("0.32.5.0", "0.34.2"));
+        Assert.False(VersionComparer.IsNewerVersion("0.34.2.0", "0.34.2"));
+        Assert.False(VersionComparer.IsNewerVersion("v2.0.0", "2.0.0"));
+        Assert.False(VersionComparer.IsNewerVersion("2.0.0", "1.9.5"));
+        Assert.False(VersionComparer.IsNewerVersion("2.0.0", "-"));
+        Assert.False(VersionComparer.IsNewerVersion("2.0.0", ""));
+        Assert.False(VersionComparer.IsNewerVersion("2.0.0", "unknown"));
+        Assert.True(VersionComparer.IsNewerVersion("1.0.0-beta1", "1.0.0"));
+        Assert.False(VersionComparer.IsNewerVersion("1.0.0", "1.0.0-beta1"));
+    }
+
+    [Fact]
+    public void ModLoader_ParseLatestReleaseJson_ExtractsVersionAndInstallerZip()
+    {
+        const string json = """
+        {
+          "tag_name": "0.34.2",
+          "html_url": "https://github.com/newman55/unity-mod-manager/releases/tag/0.34.2",
+          "assets": [
+            { "name": "notes.txt", "browser_download_url": "https://example.com/notes.txt" },
+            { "name": "UnityModManagerInstaller.zip", "browser_download_url": "https://github.com/newman55/unity-mod-manager/releases/download/0.34.2/UnityModManagerInstaller.zip" }
+          ]
+        }
+        """;
+
+        var release = ModLoaderService.ParseLatestReleaseJson(json);
+        Assert.NotNull(release);
+        Assert.Equal("0.34.2", release.Version);
+        Assert.EndsWith("UnityModManagerInstaller.zip", release.DownloadUrl);
+    }
+
+    [Fact]
+    public async Task GetInstalledMods_OnlyFlagsStrictlyNewerValidCatalogVersions()
+    {
+        using var ws = new TestWorkspace();
+        using var http = new HttpClient();
+        var pathService = new GamePathService(ws.Logger);
+        var modService = new ModService(pathService, ws.Paths, http, ws.Logger);
+
+        var zipA = ws.CreateZip("mod-a.zip", new Dictionary<string, string>
+        {
+            ["ModA/Info.json"] = """{"Id":"ModA","DisplayName":"Mod A","Version":"2.0.0"}""",
+            ["ModA/ModA.dll"] = "DLL"
+        });
+        var zipB = ws.CreateZip("mod-b.zip", new Dictionary<string, string>
+        {
+            ["ModB/Info.json"] = """{"Id":"ModB","DisplayName":"Mod B","Version":"1.2.0"}""",
+            ["ModB/ModB.dll"] = "DLL"
+        });
+
+        await modService.InstallFromZipAsync(ws.FakeGameDir, zipA, isGameRunning: false);
+        await modService.InstallFromZipAsync(ws.FakeGameDir, zipB, isGameRunning: false);
+
+        var catalog = new List<ModCatalogItem>
+        {
+            new() { Id = "moda", Name = "Mod A", Version = "-", DownloadUrl = "https://example.com/a.zip" },
+            new() { Id = "modb", Name = "Mod B", Version = "v1.3.0", DownloadUrl = "https://example.com/b.zip" }
+        };
+
+        var installed = modService.GetInstalledMods(ws.FakeGameDir, catalog);
+        Assert.True(installed.Success);
+        var modA = Assert.Single(installed.Data!, m => m.Id == "ModA");
+        var modB = Assert.Single(installed.Data!, m => m.Id == "ModB");
+
+        Assert.Null(modA.AvailableUpdateVersion);
+        Assert.False(modA.HasUpdate);
+        Assert.Equal("1.3.0", modB.AvailableUpdateVersion);
+        Assert.True(modB.HasUpdate);
+    }
 }

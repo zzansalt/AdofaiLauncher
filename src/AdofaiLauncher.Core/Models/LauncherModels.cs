@@ -89,6 +89,77 @@ public sealed record ModLoaderStatus(
     string ModsDirectoryPath,
     string Message);
 
+public sealed record UmmReleaseInfo(
+    string Version,
+    string DownloadUrl,
+    string HtmlUrl);
+
+public static class VersionComparer
+{
+    public static string Normalize(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return string.Empty;
+
+        var trimmed = raw.Trim();
+        if (trimmed is "-" or "unknown" or "unspecified" or "custom" or "cached")
+            return string.Empty;
+
+        return trimmed.TrimStart('v', 'V');
+    }
+
+    public static bool IsNewerVersion(string? installedRaw, string? candidateRaw)
+    {
+        var installed = Normalize(installedRaw);
+        var candidate = Normalize(candidateRaw);
+        if (string.IsNullOrEmpty(installed) || string.IsNullOrEmpty(candidate))
+            return false;
+
+        if (string.Equals(installed, candidate, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var (instNums, instPre) = ParseNumericAndPreRelease(installed);
+        var (candNums, candPre) = ParseNumericAndPreRelease(candidate);
+        if (instNums.Count == 0 || candNums.Count == 0)
+            return false;
+
+        var maxLen = Math.Max(instNums.Count, candNums.Count);
+        for (var i = 0; i < maxLen; i++)
+        {
+            var a = i < instNums.Count ? instNums[i] : 0;
+            var b = i < candNums.Count ? candNums[i] : 0;
+            if (b != a)
+                return b > a;
+        }
+
+        // Same numeric version: stable beats pre-release; never offer pre-release over stable.
+        if (!string.IsNullOrEmpty(instPre) && string.IsNullOrEmpty(candPre))
+            return true;
+        if (string.IsNullOrEmpty(instPre) && !string.IsNullOrEmpty(candPre))
+            return false;
+
+        return string.Compare(candPre, instPre, StringComparison.OrdinalIgnoreCase) > 0;
+    }
+
+    private static (List<int> Numbers, string PreRelease) ParseNumericAndPreRelease(string value)
+    {
+        var splitIdx = value.IndexOfAny(['-', ' ', '+']);
+        var numericPart = splitIdx >= 0 ? value[..splitIdx] : value;
+        var suffix = splitIdx >= 0 ? value[splitIdx..].TrimStart('-', ' ', '+') : string.Empty;
+
+        var numbers = new List<int>();
+        foreach (var part in numericPart.Split('.', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (int.TryParse(part, out var n) && n >= 0)
+                numbers.Add(n);
+            else
+                break;
+        }
+
+        return (numbers, suffix);
+    }
+}
+
 public sealed class ModCatalogItem
 {
     public string Id { get; set; } = string.Empty;
@@ -162,6 +233,7 @@ public sealed class InstalledModView
     public bool IsEnabled { get; set; }
     public bool IsManagedByLauncher { get; set; }
     public string? AvailableUpdateVersion { get; set; }
+    public bool HasUpdate => !string.IsNullOrWhiteSpace(AvailableUpdateVersion);
     public ModCatalogItem? CatalogEntry { get; set; }
 }
 

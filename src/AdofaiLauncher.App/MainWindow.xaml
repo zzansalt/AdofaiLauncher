@@ -2098,5 +2098,60 @@
                     </DockPanel>
                 </Border>
             </Grid>
+
+            <!-- Full-Window In-App Mod Release ZIP Asset Picker Modal Overlay -->
+            <Grid Grid.ColumnSpan="2" Visibility="{Binding IsModAssetModalOpen, Converter={StaticResource BoolToVis}}">
+                <Button Command="{Binding CancelModAssetModalCommand}" Style="{StaticResource ModalBackdropButton}" />
+
+                <Border Style="{StaticResource ModalCardBorder}" Width="480" MinHeight="220" MaxHeight="480" Margin="24,36">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                            <TextBlock Text="{Binding ModAssetModalTitle}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding ModAssetModalSubtitle}" Foreground="{DynamicResource TextMuted}"
+                                       FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        </StackPanel>
+
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                            <Button Content="{DynamicResource BtnCancel}" Command="{Binding CancelModAssetModalCommand}"
+                                    IsCancel="True" Style="{StaticResource SecondaryButton}" Padding="16,8" Margin="0,0,8,0" />
+                            <Button Content="{Binding ModAssetModalConfirmText}" Command="{Binding ConfirmModAssetModalCommand}"
+                                    IsEnabled="{Binding CanConfirmModAssetModal}"
+                                    Style="{StaticResource PrimaryButton}" Padding="18,8" />
+                        </StackPanel>
+
+                        <Border Background="{DynamicResource CardSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}"
+                                BorderThickness="1" CornerRadius="10" Padding="6">
+                            <ListBox ItemsSource="{Binding ModReleaseAssets}"
+                                     SelectedItem="{Binding SelectedModReleaseAsset}"
+                                     Background="Transparent" BorderThickness="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     MouseDoubleClick="ModAssetListBox_MouseDoubleClick">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="8,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding Name}" />
+                                            <Border Grid.Column="1" Background="{DynamicResource BadgeSuccessBg}"
+                                                    CornerRadius="5" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding IsRecommended, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{DynamicResource BadgeRecommended}" Foreground="{DynamicResource BadgeSuccessFg}"
+                                                           FontSize="10.5" FontWeight="SemiBold" />
+                                            </Border>
+                                            <TextBlock Grid.Column="2" Text="{Binding SizeDisplay}" Foreground="{DynamicResource TextMuted}"
+                                                       FontFamily="Consolas" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+                    </DockPanel>
+                </Border>
+            </Grid>
         </Grid>
 </Window>

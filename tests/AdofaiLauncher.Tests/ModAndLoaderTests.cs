@@ -301,6 +301,78 @@ public sealed class ModAndLoaderTests
         Assert.Equal(
             "https://api.github.com/repos/coyami-ke/TUFHelper/releases/tags/v3.2.0",
             ModService.TryBuildGitHubReleaseApiUrl("https://github.com/coyami-ke/TUFHelper/releases/tag/v3.2.0"));
+        Assert.Equal(
+            "https://api.github.com/repos/coyami-ke/TUFHelper/releases/tags/v3.2.0",
+            ModService.TryBuildGitHubReleaseApiUrl("https://github.com/coyami-ke/TUFHelper/releases/download/v3.2.0/TUFHelper_3.2.0.Linux.zip"));
+        Assert.Equal(
+            "https://api.github.com/repos/coyami-ke/TUFHelper/releases/latest",
+            ModService.TryBuildGitHubReleaseApiUrl("https://github.com/coyami-ke/TUFHelper/releases"));
         Assert.Null(ModService.TryBuildGitHubReleaseApiUrl("https://api.tuforums.com/cdn/abc-123"));
+    }
+
+    [Fact]
+    public void ParseReleaseZipAssets_PrioritizesWindowsAssetAndFiltersNonZips()
+    {
+        const string releaseJson = """
+        {
+          "assets": [
+            { "name": "checksums.sha256", "size": 512, "browser_download_url": "https://example.com/checksums.sha256" },
+            { "name": "TUFHelper_3.2.0.Linux.zip", "size": 1048576, "browser_download_url": "https://example.com/TUFHelper_3.2.0.Linux.zip" },
+            { "name": "TUFHelper_3.2.0.OSX.zip", "size": 1100000, "browser_download_url": "https://example.com/TUFHelper_3.2.0.OSX.zip" },
+            { "name": "TUFHelper_3.2.0.Windows.zip", "size": 2097152, "browser_download_url": "https://example.com/TUFHelper_3.2.0.Windows.zip" }
+          ]
+        }
+        """;
+
+        var assets = ModService.ParseReleaseZipAssets(releaseJson);
+        Assert.Equal(3, assets.Count);
+        Assert.Equal("TUFHelper_3.2.0.Windows.zip", assets[0].Name);
+        Assert.True(assets[0].IsRecommended);
+        Assert.Equal("2.00 MB", assets[0].SizeDisplay);
+        Assert.False(assets[1].IsRecommended);
+        Assert.False(assets[2].IsRecommended);
+    }
+
+    [Fact]
+    public async Task InstallMod_WithDownloadUrlOverride_InstallsChosenPackage()
+    {
+        using var ws = new TestWorkspace();
+        using var http = new HttpClient();
+        var pathService = new GamePathService(ws.Logger);
+        var modService = new ModService(pathService, ws.Paths, http, ws.Logger);
+
+        var linuxZip = ws.CreateZip("TUFHelper.Linux.zip", new Dictionary<string, string>
+        {
+            ["TUFHelper/Info.json"] = """{"Id":"TUFHelper","DisplayName":"TUFHelper","Author":"coyami-ke","Version":"3.2.0-linux"}""",
+            ["TUFHelper/TUFHelper.dll"] = "LINUX_DLL"
+        });
+        var windowsZip = ws.CreateZip("TUFHelper.Windows.zip", new Dictionary<string, string>
+        {
+            ["TUFHelper/Info.json"] = """{"Id":"TUFHelper","DisplayName":"TUFHelper","Author":"coyami-ke","Version":"3.2.0-win"}""",
+            ["TUFHelper/TUFHelper.dll"] = "WIN_DLL",
+            ["TUFHelper/win/bundle"] = "WIN_BUNDLE"
+        });
+
+        var catalogItem = new ModCatalogItem
+        {
+            Id = "TUFHelper",
+            Name = "TUFHelper",
+            Version = "3.2.0",
+            Author = "coyami-ke",
+            SourceName = "TUF Mods",
+            DownloadUrl = linuxZip
+        };
+
+        var result = await modService.InstallModAsync(
+            ws.FakeGameDir,
+            catalogItem,
+            isGameRunning: false,
+            downloadUrlOverride: windowsZip);
+
+        Assert.True(result.Success, result.Message + " " + result.ErrorDetail);
+        Assert.NotNull(result.Data);
+        var installed = Assert.Single(result.Data);
+        Assert.Equal("3.2.0-win", installed.Version);
+        Assert.True(File.Exists(Path.Combine(ws.FakeGameDir, "Mods", "TUFHelper", "win", "bundle")));
     }
 }

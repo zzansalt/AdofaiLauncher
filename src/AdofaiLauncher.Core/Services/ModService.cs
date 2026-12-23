@@ -144,16 +144,18 @@ public sealed class ModService
         ModCatalogItem item,
         bool isGameRunning,
         IProgress<DownloadProgress>? progress = null,
-        CancellationToken cancellationToken = default)
-        => InstallOrUpdateCoreAsync(gamePath, item, isUpdate: false, isGameRunning, progress, cancellationToken);
+        CancellationToken cancellationToken = default,
+        string? downloadUrlOverride = null)
+        => InstallOrUpdateCoreAsync(gamePath, item, isUpdate: false, isGameRunning, progress, cancellationToken, downloadUrlOverride: downloadUrlOverride);
 
     public Task<OperationResult<IReadOnlyList<InstalledModRecord>>> UpdateModAsync(
         string gamePath,
         ModCatalogItem item,
         bool isGameRunning,
         IProgress<DownloadProgress>? progress = null,
-        CancellationToken cancellationToken = default)
-        => InstallOrUpdateCoreAsync(gamePath, item, isUpdate: true, isGameRunning, progress, cancellationToken);
+        CancellationToken cancellationToken = default,
+        string? downloadUrlOverride = null)
+        => InstallOrUpdateCoreAsync(gamePath, item, isUpdate: true, isGameRunning, progress, cancellationToken, downloadUrlOverride: downloadUrlOverride);
 
     public Task<OperationResult<IReadOnlyList<InstalledModRecord>>> InstallFromZipAsync(
         string gamePath,
@@ -263,7 +265,8 @@ public sealed class ModService
         bool isGameRunning,
         IProgress<DownloadProgress>? progress,
         CancellationToken cancellationToken,
-        bool allowOverwriteExisting = false)
+        bool allowOverwriteExisting = false,
+        string? downloadUrlOverride = null)
     {
         if (isGameRunning)
             return OperationResult<IReadOnlyList<InstalledModRecord>>.Fail(CoreStrings.T("Cannot install or update mods while the game is running.", "게임이 실행 중일 때는 모드를 설치하거나 업데이트할 수 없습니다."));
@@ -272,7 +275,8 @@ public sealed class ModService
         if (!validation.IsValid || validation.DataDirectoryPath is null)
             return OperationResult<IReadOnlyList<InstalledModRecord>>.Fail(validation.Message);
 
-        if (string.IsNullOrWhiteSpace(item.Id) || string.IsNullOrWhiteSpace(item.DownloadUrl))
+        var effectiveUrl = string.IsNullOrWhiteSpace(downloadUrlOverride) ? item.DownloadUrl : downloadUrlOverride.Trim();
+        if (string.IsNullOrWhiteSpace(item.Id) || string.IsNullOrWhiteSpace(effectiveUrl))
             return OperationResult<IReadOnlyList<InstalledModRecord>>.Fail(CoreStrings.T("Mod ID or download URL is empty.", "모드 ID 또는 다운로드 주소가 비어 있습니다."));
 
         var metadata = LoadMetadata();
@@ -303,14 +307,16 @@ public sealed class ModService
         {
             Directory.CreateDirectory(stagingDir);
 
-            if (File.Exists(item.DownloadUrl))
+            if (File.Exists(effectiveUrl))
             {
-                File.Copy(item.DownloadUrl, tempZip, overwrite: true);
+                File.Copy(effectiveUrl, tempZip, overwrite: true);
                 progress?.Report(new DownloadProgress(operationName, 1, 1, CoreStrings.T("Local package verified", "로컬 패키지 확인 완료")));
             }
             else
             {
-                var resolvedUrl = await ResolveDownloadUrlAsync(item.DownloadUrl, cancellationToken);
+                var resolvedUrl = string.IsNullOrWhiteSpace(downloadUrlOverride)
+                    ? await ResolveDownloadUrlAsync(effectiveUrl, cancellationToken)
+                    : effectiveUrl;
                 await HttpDownloadHelper.DownloadFileAsync(_httpClient, resolvedUrl, tempZip, operationName, progress, cancellationToken);
             }
 
@@ -644,7 +650,8 @@ public sealed class ModService
         var parts = uri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length >= 5 &&
             parts[2].Equals("releases", StringComparison.OrdinalIgnoreCase) &&
-            parts[3].Equals("tag", StringComparison.OrdinalIgnoreCase))
+            (parts[3].Equals("tag", StringComparison.OrdinalIgnoreCase) ||
+             parts[3].Equals("download", StringComparison.OrdinalIgnoreCase)))
         {
             return $"https://api.github.com/repos/{parts[0]}/{parts[1]}/releases/tags/{parts[4]}";
         }
@@ -656,14 +663,25 @@ public sealed class ModService
             return $"https://api.github.com/repos/{parts[0]}/{parts[1]}/releases/latest";
         }
 
+        if (parts.Length == 3 &&
+            parts[2].Equals("releases", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"https://api.github.com/repos/{parts[0]}/{parts[1]}/releases/latest";
+        }
+
         return null;
     }
 
-    private async Task<string> ResolveDownloadUrlAsync(string rawUrl, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ModReleaseAsset>> GetReleaseZipAssetsAsync(
+        string rawUrl,
+        CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(rawUrl))
+            return [];
+
         var apiUrl = TryBuildGitHubReleaseApiUrl(rawUrl);
         if (apiUrl is null)
-            return rawUrl;
+            return [];
 
         try
         {
@@ -671,21 +689,9 @@ public sealed class ModService
             req.Headers.UserAgent.ParseAdd("AdofaiLauncher/1.0");
             using var resp = await _httpClient.SendAsync(req, cancellationToken);
             if (!resp.IsSuccessStatusCode)
-                return rawUrl;
+                return [];
 
-            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(cancellationToken));
-            if (doc.RootElement.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var asset in assets.EnumerateArray())
-                {
-                    if (asset.TryGetProperty("browser_download_url", out var dl) && dl.ValueKind == JsonValueKind.String)
-                    {
-                        var candidate = dl.GetString();
-                        if (!string.IsNullOrWhiteSpace(candidate) && candidate.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                            return candidate;
-                    }
-                }
-            }
+            return ParseReleaseZipAssets(await resp.Content.ReadAsStringAsync(cancellationToken));
         }
         catch (OperationCanceledException)
         {
@@ -693,10 +699,93 @@ public sealed class ModService
         }
         catch
         {
-            // Fall back to original URL if GitHub API lookup fails.
+            return [];
+        }
+    }
+
+    public static IReadOnlyList<ModReleaseAsset> ParseReleaseZipAssets(string releaseJson)
+    {
+        if (string.IsNullOrWhiteSpace(releaseJson))
+            return [];
+
+        using var doc = JsonDocument.Parse(releaseJson);
+        if (!doc.RootElement.TryGetProperty("assets", out var assetsEl) || assetsEl.ValueKind != JsonValueKind.Array)
+            return [];
+
+        var raw = new List<(string Name, string Url, long Size, int Score)>();
+        foreach (var asset in assetsEl.EnumerateArray())
+        {
+            if (!asset.TryGetProperty("browser_download_url", out var dl) || dl.ValueKind != JsonValueKind.String)
+                continue;
+
+            var url = dl.GetString();
+            if (string.IsNullOrWhiteSpace(url) || !url.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var name = asset.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
+                ? nameEl.GetString()
+                : null;
+            if (string.IsNullOrWhiteSpace(name))
+                name = Path.GetFileName(new Uri(url).AbsolutePath);
+
+            var size = asset.TryGetProperty("size", out var sizeEl) && sizeEl.ValueKind == JsonValueKind.Number && sizeEl.TryGetInt64(out var parsedSize)
+                ? parsedSize
+                : 0L;
+
+            raw.Add((name, url, size, ScoreWindowsAsset(name)));
         }
 
-        return rawUrl;
+        if (raw.Count == 0)
+            return [];
+
+        var ordered = raw
+            .OrderByDescending(a => a.Score)
+            .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var topScore = ordered[0].Score;
+        var hasDistinctWinner = topScore > 0 || (topScore == 0 && ordered.Any(a => a.Score < 0));
+
+        return ordered
+            .Select((a, idx) => new ModReleaseAsset(a.Name, a.Url, a.Size, IsRecommended: hasDistinctWinner && idx == 0))
+            .ToList();
+    }
+
+    private static int ScoreWindowsAsset(string fileName)
+    {
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+        var tokens = stem.Split(['.', '-', '_', ' ', '(', ')', '[', ']'], StringSplitOptions.RemoveEmptyEntries);
+        var hasWindows = false;
+        foreach (var token in tokens)
+        {
+            if (token.Equals("osx", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("macos", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("mac", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("darwin", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("linux", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("ubuntu", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("android", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("ios", StringComparison.OrdinalIgnoreCase))
+            {
+                return -10;
+            }
+
+            if (token.Equals("win", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("win32", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("win64", StringComparison.OrdinalIgnoreCase) ||
+                token.Equals("windows", StringComparison.OrdinalIgnoreCase))
+            {
+                hasWindows = true;
+            }
+        }
+
+        return hasWindows ? 10 : 0;
+    }
+
+    private async Task<string> ResolveDownloadUrlAsync(string rawUrl, CancellationToken cancellationToken)
+    {
+        var assets = await GetReleaseZipAssetsAsync(rawUrl, cancellationToken);
+        return assets.Count > 0 ? assets[0].DownloadUrl : rawUrl;
     }
 
     private static string FirstNonEmpty(params string?[] values) =>

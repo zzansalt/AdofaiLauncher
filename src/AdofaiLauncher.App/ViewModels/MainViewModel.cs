@@ -192,6 +192,14 @@ public sealed partial class MainViewModel : ObservableObject
     private string _confirmModalConfirmText = string.Empty;
     private Action? _pendingConfirmAction;
 
+    private bool _isModAssetModalOpen;
+    private string _modAssetModalTitle = string.Empty;
+    private string _modAssetModalSubtitle = string.Empty;
+    private string _modAssetModalConfirmText = string.Empty;
+    private ModReleaseAsset? _selectedModReleaseAsset;
+    private ModCatalogItem? _pendingModAssetItem;
+    private bool _pendingModAssetIsUpdate;
+
     private GitHubReleaseNotes? _latestReleaseNotes;
     private bool _isReleaseModalOpen;
     private bool _isReleaseModalUpdateAvailable;
@@ -361,6 +369,8 @@ public sealed partial class MainViewModel : ObservableObject
         DismissErrorCommand = new RelayCommand(ClearError);
         ConfirmModalAcceptCommand = new RelayCommand(AcceptConfirmModal);
         ConfirmModalCancelCommand = new RelayCommand(CancelConfirmModal);
+        ConfirmModAssetModalCommand = new AsyncRelayCommand(ConfirmModAssetModalAsync, () => CanConfirmModAssetModal);
+        CancelModAssetModalCommand = new RelayCommand(CancelModAssetModal);
         OpenReleaseNotesModalCommand = new RelayCommand(OpenCurrentReleaseNotesModal);
         CloseReleaseModalCommand = new RelayCommand(() => IsReleaseModalOpen = false);
         ApplyUpdateFromModalCommand = new AsyncRelayCommand(ApplyUpdateFromModalAsync);
@@ -403,6 +413,7 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<ActivityLogItem> RecentActivityLogs { get; } = [];
     public ObservableCollection<string> HomeReleaseSummaryLines { get; } = [];
     public ObservableCollection<ReleaseNoteBlock> ReleaseModalBlocks { get; } = [];
+    public ObservableCollection<ModReleaseAsset> ModReleaseAssets { get; } = [];
 
     public ObservableCollection<SortOptionItem> SortOptions { get; } = [];
 
@@ -1153,6 +1164,8 @@ public sealed partial class MainViewModel : ObservableObject
     public RelayCommand DismissErrorCommand { get; }
     public RelayCommand ConfirmModalAcceptCommand { get; }
     public RelayCommand ConfirmModalCancelCommand { get; }
+    public AsyncRelayCommand ConfirmModAssetModalCommand { get; }
+    public RelayCommand CancelModAssetModalCommand { get; }
     public RelayCommand OpenReleaseNotesModalCommand { get; }
     public RelayCommand CloseReleaseModalCommand { get; }
     public AsyncRelayCommand ApplyUpdateFromModalCommand { get; }
@@ -1188,6 +1201,24 @@ public sealed partial class MainViewModel : ObservableObject
     public string ConfirmModalTitle { get => _confirmModalTitle; set => SetProperty(ref _confirmModalTitle, value); }
     public string ConfirmModalMessage { get => _confirmModalMessage; set => SetProperty(ref _confirmModalMessage, value); }
     public string ConfirmModalConfirmText { get => _confirmModalConfirmText; set => SetProperty(ref _confirmModalConfirmText, value); }
+
+    public bool IsModAssetModalOpen { get => _isModAssetModalOpen; set => SetProperty(ref _isModAssetModalOpen, value); }
+    public string ModAssetModalTitle { get => _modAssetModalTitle; set => SetProperty(ref _modAssetModalTitle, value); }
+    public string ModAssetModalSubtitle { get => _modAssetModalSubtitle; set => SetProperty(ref _modAssetModalSubtitle, value); }
+    public string ModAssetModalConfirmText { get => _modAssetModalConfirmText; set => SetProperty(ref _modAssetModalConfirmText, value); }
+    public ModReleaseAsset? SelectedModReleaseAsset
+    {
+        get => _selectedModReleaseAsset;
+        set
+        {
+            if (SetProperty(ref _selectedModReleaseAsset, value))
+            {
+                RaisePropertyChanged(nameof(CanConfirmModAssetModal));
+                ConfirmModAssetModalCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+    public bool CanConfirmModAssetModal => SelectedModReleaseAsset is not null;
 
     private void InitializeState()
     {

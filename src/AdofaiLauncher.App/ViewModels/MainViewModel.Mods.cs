@@ -263,28 +263,117 @@ public sealed partial class MainViewModel
         RaisePropertyChanged(nameof(PlayMapButtonText));
     }
 
-    private async Task InstallCatalogModAsync(ModCatalogItem? item)
+    private Task InstallCatalogModAsync(ModCatalogItem? item) =>
+        item is null ? Task.CompletedTask : BeginModInstallOrUpdateAsync(item, isUpdate: false);
+
+    private Task UpdateInstalledModAsync(InstalledModView? mod)
     {
-        if (item is null) return;
+        if (mod is null) return Task.CompletedTask;
+        if (mod.CatalogEntry is null)
+        {
+            SetError(CoreStrings.T($"No catalog update info found for '{mod.DisplayName}'.", $"'{mod.DisplayName}' 모드의 카탈로그 업데이트 정보를 찾을 수 없습니다."));
+            return Task.CompletedTask;
+        }
+
+        return BeginModInstallOrUpdateAsync(mod.CatalogEntry, isUpdate: true);
+    }
+
+    private async Task BeginModInstallOrUpdateAsync(ModCatalogItem item, bool isUpdate)
+    {
+        ClearError();
+        if (IsGameRunning)
+        {
+            SetError(CoreStrings.T("Cannot install or update mods while the game is running.", "게임이 실행 중일 때는 모드를 설치하거나 업데이트할 수 없습니다."));
+            return;
+        }
+
+        string? selectedDownloadUrl = null;
+        if (Core.Services.ModService.TryBuildGitHubReleaseApiUrl(item.DownloadUrl) is not null)
+        {
+            var checkProgress = CreateProgressReporter();
+            checkProgress.Report(new DownloadProgress(
+                item.Name,
+                0,
+                null,
+                CoreStrings.T("Checking release ZIP assets...", "릴리스 ZIP 파일 목록 확인 중...")));
+            IReadOnlyList<ModReleaseAsset> assets;
+            try
+            {
+                assets = await _modService.GetReleaseZipAssetsAsync(item.DownloadUrl);
+            }
+            finally
+            {
+                IsProgressVisible = false;
+            }
+
+            if (assets.Count > 1)
+            {
+                ModReleaseAssets.Clear();
+                foreach (var asset in assets)
+                    ModReleaseAssets.Add(asset);
+
+                _pendingModAssetItem = item;
+                _pendingModAssetIsUpdate = isUpdate;
+                ModAssetModalTitle = Loc.Format("ModAssetModalTitleFormat", item.Name);
+                ModAssetModalSubtitle = Loc.Get("ModAssetModalSubtitle");
+                ModAssetModalConfirmText = isUpdate ? Loc.Get("BtnUpdate") : Loc.Get("BtnInstall");
+                SelectedModReleaseAsset = assets.FirstOrDefault(a => a.IsRecommended) ?? assets[0];
+                IsModAssetModalOpen = true;
+                return;
+            }
+
+            if (assets.Count == 1)
+                selectedDownloadUrl = assets[0].DownloadUrl;
+        }
+
+        await ExecuteCatalogModOperationAsync(item, isUpdate, selectedDownloadUrl);
+    }
+
+    private async Task ConfirmModAssetModalAsync()
+    {
+        var item = _pendingModAssetItem;
+        var isUpdate = _pendingModAssetIsUpdate;
+        var chosen = SelectedModReleaseAsset;
+        CancelModAssetModal();
+
+        if (item is null || chosen is null)
+            return;
+
+        await ExecuteCatalogModOperationAsync(item, isUpdate, chosen.DownloadUrl);
+    }
+
+    private void CancelModAssetModal()
+    {
+        _pendingModAssetItem = null;
+        _pendingModAssetIsUpdate = false;
+        IsModAssetModalOpen = false;
+    }
+
+    private async Task ExecuteCatalogModOperationAsync(ModCatalogItem item, bool isUpdate, string? downloadUrlOverride)
+    {
         ClearError();
         var progress = CreateProgressReporter();
         try
         {
-            var res = await _modService.InstallModAsync(GetActiveGamePath(), item, IsGameRunning, progress);
+            var res = isUpdate
+                ? await _modService.UpdateModAsync(GetActiveGamePath(), item, IsGameRunning, progress, downloadUrlOverride: downloadUrlOverride)
+                : await _modService.InstallModAsync(GetActiveGamePath(), item, IsGameRunning, progress, downloadUrlOverride: downloadUrlOverride);
+
             if (!res.Success || res.Data is null)
             {
                 SetError(res.Message, res.ErrorDetail);
                 return;
             }
 
-            if (!string.IsNullOrWhiteSpace(_settings.ActiveInstanceId))
+            if (!isUpdate && !string.IsNullOrWhiteSpace(_settings.ActiveInstanceId))
             {
                 foreach (var installed in res.Data)
                     _instanceService.SyncModIntoInstance(_settings.ActiveInstanceId, installed, enabled: true);
             }
 
             RefreshInstalledModsList();
-            RefreshInstances();
+            if (!isUpdate)
+                RefreshInstances();
             NotifyStatus(res.Message);
         }
         finally
@@ -323,35 +412,6 @@ public sealed partial class MainViewModel
 
             RefreshInstalledModsList();
             RefreshInstances();
-            NotifyStatus(res.Message);
-        }
-        finally
-        {
-            IsProgressVisible = false;
-        }
-    }
-
-    private async Task UpdateInstalledModAsync(InstalledModView? mod)
-    {
-        if (mod is null) return;
-        if (mod.CatalogEntry is null)
-        {
-            SetError(CoreStrings.T($"No catalog update info found for '{mod.DisplayName}'.", $"'{mod.DisplayName}' 모드의 카탈로그 업데이트 정보를 찾을 수 없습니다."));
-            return;
-        }
-
-        ClearError();
-        var progress = CreateProgressReporter();
-        try
-        {
-            var res = await _modService.UpdateModAsync(GetActiveGamePath(), mod.CatalogEntry, IsGameRunning, progress);
-            if (!res.Success)
-            {
-                SetError(res.Message, res.ErrorDetail);
-                return;
-            }
-
-            RefreshInstalledModsList();
             NotifyStatus(res.Message);
         }
         finally

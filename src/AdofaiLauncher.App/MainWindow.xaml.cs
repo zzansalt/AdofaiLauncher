@@ -121,6 +121,12 @@ public partial class MainWindow : Window
     private void StatusToast_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) =>
         HideToast();
 
+    private void ModAssetListBox_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_attachedVm?.ConfirmModAssetModalCommand.CanExecute(null) == true)
+            _attachedVm.ConfirmModAssetModalCommand.Execute(null);
+    }
+
     private void SteamCmdConsoleBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
         if (sender is System.Windows.Controls.TextBox box)

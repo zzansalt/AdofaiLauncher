@@ -225,6 +225,9 @@
     <!-- Chart Picker & Dialogs -->
     <sys:String x:Key="ChartPickerTitle">Select Map File</sys:String>
     <sys:String x:Key="ChartPickerSubtitle">Multiple .adofai files were found in this map folder. Choose which file to open.</sys:String>
+    <sys:String x:Key="ModAssetModalTitleFormat">Select ZIP Asset — {0}</sys:String>
+    <sys:String x:Key="ModAssetModalSubtitle">Multiple ZIP files were found in this release. Choose the package to download.</sys:String>
+    <sys:String x:Key="BadgeRecommended">Recommended</sys:String>
     <sys:String x:Key="BadgeDefault">Default</sys:String>
     <sys:String x:Key="BtnCancel">Cancel</sys:String>
     <sys:String x:Key="ConfirmUninstallUmmTitle">Uninstall UMM</sys:String>

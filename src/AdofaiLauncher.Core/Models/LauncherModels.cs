@@ -110,6 +110,21 @@ public sealed class ModCatalogItem
     public bool HasSourceUrl => !string.IsNullOrWhiteSpace(SourceUrl) && SourceUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase);
 }
 
+public sealed record ModReleaseAsset(
+    string Name,
+    string DownloadUrl,
+    long SizeBytes,
+    bool IsRecommended = false)
+{
+    public string SizeDisplay => SizeBytes switch
+    {
+        <= 0 => string.Empty,
+        < 1024 => $"{SizeBytes} B",
+        < 1024 * 1024 => $"{SizeBytes / 1024.0:F1} KB",
+        _ => $"{SizeBytes / (1024.0 * 1024.0):F2} MB"
+    };
+}
+
 public sealed class ModCatalogDocument
 {
     public int SchemaVersion { get; set; } = 1;

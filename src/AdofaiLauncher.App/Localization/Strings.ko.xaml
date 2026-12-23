@@ -225,6 +225,9 @@
     <!-- Chart Picker & Dialogs -->
     <sys:String x:Key="ChartPickerTitle">맵 파일 선택</sys:String>
     <sys:String x:Key="ChartPickerSubtitle">이 맵 폴더에 여러 개의 .adofai 파일이 있습니다. 실행할 파일을 선택하세요.</sys:String>
+    <sys:String x:Key="ModAssetModalTitleFormat">다운로드할 ZIP 선택 — {0}</sys:String>
+    <sys:String x:Key="ModAssetModalSubtitle">이 릴리스에 여러 개의 ZIP 파일이 있습니다. 설치할 패키지를 선택하세요.</sys:String>
+    <sys:String x:Key="BadgeRecommended">추천</sys:String>
     <sys:String x:Key="BadgeDefault">기본</sys:String>
     <sys:String x:Key="BtnCancel">취소</sys:String>
     <sys:String x:Key="ConfirmUninstallUmmTitle">UMM 로더 제거</sys:String>

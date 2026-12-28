@@ -247,6 +247,7 @@ public sealed class InstanceService
             }
 
             // 2. Remove launcher-managed mod folders not included in target instance.
+            var enabledStates = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             var targetFolderSet = targetConfig.Mods
                 .Select(m => string.IsNullOrWhiteSpace(m.FolderName) ? LauncherPaths.SanitizeSegment(m.ModId) : m.FolderName)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -260,16 +261,17 @@ public sealed class InstanceService
                 {
                     // Ensure the mod binary exists in the shared store before removing it from game Mods/.
                     var markerModId = File.ReadAllText(markerPath).Trim();
-                    var storeBackupDir = _paths.GetModStorePath(string.IsNullOrWhiteSpace(markerModId) ? folderName : markerModId);
+                    var resolvedRemovedId = string.IsNullOrWhiteSpace(markerModId) ? folderName : markerModId;
+                    var storeBackupDir = _paths.GetModStorePath(resolvedRemovedId);
                     if (!Directory.Exists(storeBackupDir))
                         ZipSafety.CopyDirectory(modDir, storeBackupDir);
 
+                    enabledStates[resolvedRemovedId] = false;
                     Directory.Delete(modDir, recursive: true);
                 }
             }
 
             // 3. Deploy target instance's mods from shared store (no game duplication; single mod binary store).
-            var enabledStates = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             var targetModConfigsRoot = _paths.GetInstanceModConfigsDirectory(targetInstanceId);
 
             foreach (var entry in targetConfig.Mods)

@@ -19,6 +19,48 @@ public sealed class GamePathAndSettingsTests
 
         var bad = service.ValidateGamePath(ws.Root);
         Assert.False(bad.IsValid);
+
+        var malformed = service.ValidateGamePath("C:\\Invalid:Middle|Path*?");
+        Assert.False(malformed.IsValid);
+    }
+
+    [Fact]
+    public async Task GameProcessService_DetectsPreLaunchedExternalExit_AndExternalStart()
+    {
+        using var ws = new TestWorkspace();
+        var pathService = new GamePathService(ws.Logger);
+        var externalAlive = true;
+
+        using var processService = new GameProcessService(
+            pathService,
+            ws.Logger,
+            externalRunningProbe: () => Volatile.Read(ref externalAlive),
+            pollInterval: TimeSpan.FromMilliseconds(35));
+
+        // 1. ADOFAI was already running before launcher startup.
+        Assert.True(processService.IsGameRunning);
+
+        var exitTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        processService.RunningStateChanged += running =>
+        {
+            if (!running)
+                exitTcs.TrySetResult(false);
+            else
+                startTcs.TrySetResult(true);
+        };
+
+        // 2. ADOFAI exits externally while launcher is open -> launcher must detect exit.
+        Volatile.Write(ref externalAlive, false);
+        var exitedState = await exitTcs.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.False(exitedState);
+        Assert.False(processService.IsGameRunning);
+
+        // 3. ADOFAI is launched externally (e.g. via Steam) -> launcher must detect start.
+        Volatile.Write(ref externalAlive, true);
+        var startedState = await startTcs.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.True(startedState);
+        Assert.True(processService.IsGameRunning);
     }
 
     [Fact]
@@ -127,7 +169,7 @@ public sealed class GamePathAndSettingsTests
         using var ws = new TestWorkspace();
         using var http = new HttpClient();
         var pathService = new GamePathService(ws.Logger);
-        var processService = new GameProcessService(pathService, ws.Logger);
+        using var processService = new GameProcessService(pathService, ws.Logger, pollInterval: TimeSpan.Zero);
         var modService = new ModService(pathService, ws.Paths, http, ws.Logger);
         var mapService = new MapService(ws.Paths, processService, http, ws.Logger);
         var instanceService = new InstanceService(ws.Paths, pathService, processService, modService, ws.Logger);

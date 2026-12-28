@@ -25,7 +25,20 @@ public sealed partial class GamePathService
             return new GamePathValidationResult(false, string.Empty, null, null,
                 CoreStrings.T("Game path is not set.", "게임 경로가 지정되지 않았습니다."));
 
-        var normalized = Path.GetFullPath(rawPath.Trim().Trim('"'));
+        string normalized;
+        try
+        {
+            normalized = Path.GetFullPath(rawPath.Trim().Trim('"'));
+        }
+        catch (Exception ex)
+        {
+            return new GamePathValidationResult(
+                false,
+                rawPath.Trim(),
+                null,
+                null,
+                CoreStrings.T($"Invalid game path format: {ex.Message}", $"잘못된 게임 경로 형식입니다: {ex.Message}"));
+        }
         if (File.Exists(normalized) && normalized.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             normalized = Path.GetDirectoryName(normalized) ?? normalized;
 

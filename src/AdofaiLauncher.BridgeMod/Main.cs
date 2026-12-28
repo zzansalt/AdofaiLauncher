@@ -59,6 +59,13 @@ namespace AdofaiLauncherBridge
             var envPath = Environment.GetEnvironmentVariable("ADOFAI_LAUNCHER_MAP_PATH");
             if (!string.IsNullOrWhiteSpace(envPath) && File.Exists(envPath))
             {
+                try
+                {
+                    if (File.Exists(PendingLaunchFile))
+                        File.Delete(PendingLaunchFile);
+                }
+                catch { }
+
                 QueueMap(envPath, modEntry);
             }
 
@@ -275,8 +282,15 @@ namespace AdofaiLauncherBridge
 
             try
             {
+                var age = DateTime.UtcNow - File.GetLastWriteTimeUtc(PendingLaunchFile);
                 var content = File.ReadAllText(PendingLaunchFile);
                 File.Delete(PendingLaunchFile);
+
+                if (age > TimeSpan.FromMinutes(3))
+                {
+                    modEntry.Logger.Log("Ignored stale pending map launch file.");
+                    return;
+                }
 
                 var path = ExtractJsonStringField(content, "Path");
                 if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))

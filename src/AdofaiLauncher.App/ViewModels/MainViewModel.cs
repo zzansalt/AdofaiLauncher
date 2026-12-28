@@ -381,6 +381,11 @@ public sealed partial class MainViewModel : ObservableObject
             RunOnUi(() =>
             {
                 IsGameRunning = running;
+                if (!running && !_initializing)
+                {
+                    RefreshLoaderStatus();
+                    RefreshInstalledModsList();
+                }
                 NotifyStatus(running ? Loc.Get("GameStatusRunning") : Loc.Get("GameStatusIdle"));
             });
 

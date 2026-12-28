@@ -335,24 +335,25 @@ public sealed class MapService
         if (!entryFullPath.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase) || !File.Exists(entryFullPath))
             return OperationResult<string>.Fail(CoreStrings.T($"Chart file does not exist: {chosenRelative}", $"맵 파일이 존재하지 않습니다: {chosenRelative}"));
 
-        // Write pending map launch request so AdofaiLauncherBridge opens the chosen .adofai directly inside ADOFAI.
-        JsonStore.SaveAtomic(_paths.PendingMapLaunchFile, new PendingMapLaunch(entryFullPath, map.Title, DateTimeOffset.UtcNow));
-
         var fileName = Path.GetFileName(entryFullPath);
         if (_gameProcessService.IsGameRunning)
         {
-            if (bridgeInstalled)
+            if (!bridgeInstalled)
             {
-                _logger.Info("Maps", CoreStrings.T($"Sent map to running ADOFAI: {map.Title} ({fileName})", $"실행 중인 게임으로 맵 열기 요청 전송: {map.Title} ({fileName})"));
-                return OperationResult<string>.Ok(entryFullPath, CoreStrings.T(
-                    $"Opening '{map.Title}' ({fileName}) in running ADOFAI.",
-                    $"'{map.Title}' ({fileName})을(를) 실행 중인 얼불춤에서 바로 엽니다."));
+                return OperationResult<string>.Fail(CoreStrings.T(
+                    "Game is already running. Install Map Bridge mod to open maps directly while running.",
+                    "게임이 이미 실행 중입니다. 실행 중인 게임에서 맵을 바로 열려면 '맵 연동 모드'를 설치해 주세요."));
             }
 
-            return OperationResult<string>.Fail(CoreStrings.T(
-                "Game is already running. Install Map Bridge mod to open maps directly while running.",
-                "게임이 이미 실행 중입니다. 실행 중인 게임에서 맵을 바로 열려면 '맵 연동 모드'를 설치해 주세요."));
+            JsonStore.SaveAtomic(_paths.PendingMapLaunchFile, new PendingMapLaunch(entryFullPath, map.Title, DateTimeOffset.UtcNow));
+            _logger.Info("Maps", CoreStrings.T($"Sent map to running ADOFAI: {map.Title} ({fileName})", $"실행 중인 게임으로 맵 열기 요청 전송: {map.Title} ({fileName})"));
+            return OperationResult<string>.Ok(entryFullPath, CoreStrings.T(
+                $"Opening '{map.Title}' ({fileName}) in running ADOFAI.",
+                $"'{map.Title}' ({fileName})을(를) 실행 중인 얼불춤에서 바로 엽니다."));
         }
+
+        // Write pending map launch request so AdofaiLauncherBridge opens the chosen .adofai directly inside ADOFAI.
+        JsonStore.SaveAtomic(_paths.PendingMapLaunchFile, new PendingMapLaunch(entryFullPath, map.Title, DateTimeOffset.UtcNow));
 
         var args = string.IsNullOrWhiteSpace(launchArgumentsTemplate)
             ? string.Empty
@@ -366,7 +367,10 @@ public sealed class MapService
 
         var launchResult = _gameProcessService.LaunchGame(gamePath, args, env);
         if (!launchResult.Success)
+        {
+            try { if (File.Exists(_paths.PendingMapLaunchFile)) File.Delete(_paths.PendingMapLaunchFile); } catch { }
             return OperationResult<string>.Fail(launchResult.Message, launchResult.ErrorDetail);
+        }
 
         _logger.Info("Maps", CoreStrings.T($"Launching map: {map.Title} ({entryFullPath})", $"맵 실행 요청: {map.Title} ({entryFullPath})"));
         var msg = bridgeInstalled

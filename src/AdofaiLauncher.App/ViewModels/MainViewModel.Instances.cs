@@ -305,7 +305,9 @@ public sealed partial class MainViewModel
     private void RefreshInstances()
     {
         var previousSelectedId = SelectedInstance?.Id ?? _settings.ActiveInstanceId;
-        var versionNames = AvailableGameVersions.ToDictionary(v => v.Id, v => v.DisplayName, StringComparer.OrdinalIgnoreCase);
+        var versionNames = AvailableGameVersions
+            .GroupBy(v => v.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().DisplayName, StringComparer.OrdinalIgnoreCase);
         var defaultLabel = versionNames.GetValueOrDefault(GameVersionIds.DefaultPublic)
             ?? CoreStrings.T("Default (Public)", "기본 공개 버전 (public)");
 
@@ -364,7 +366,9 @@ public sealed partial class MainViewModel
         EditInstanceNotes = instance.Notes;
 
         var trackedMods = _modService.LoadMetadata().Mods;
-        var entryById = instance.Mods.ToDictionary(m => m.ModId, StringComparer.OrdinalIgnoreCase);
+        var entryById = instance.Mods
+            .GroupBy(m => m.ModId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         foreach (var mod in trackedMods)
         {
@@ -473,6 +477,9 @@ public sealed partial class MainViewModel
         if (SelectedInstance is null) return;
         ClearError();
 
+        var isEditingActive = string.Equals(_settings.ActiveInstanceId, SelectedInstance.Id, StringComparison.OrdinalIgnoreCase);
+        var previousActivePath = isEditingActive ? GetActiveGamePath() : null;
+
         var updated = new InstanceConfig
         {
             Id = SelectedInstance.Id,
@@ -500,10 +507,21 @@ public sealed partial class MainViewModel
         }
 
         RefreshInstances();
-        if (string.Equals(_settings.ActiveInstanceId, updated.Id, StringComparison.OrdinalIgnoreCase))
+        if (isEditingActive)
         {
             if (!IsGameRunning)
-                _ = _modLoaderService.ApplyInstanceUmmState(GetActiveGamePath(), updated.EnableUmm, isGameRunning: false);
+            {
+                var resolvedTarget = _gameVersionService.ResolveInstanceGamePath(updated, GamePath);
+                if (resolvedTarget.Success && !string.IsNullOrWhiteSpace(resolvedTarget.Data))
+                {
+                    var syncRes = _instanceService.SwitchInstance(updated.Id, updated.Id, resolvedTarget.Data, isGameRunning: false, currentActiveGamePath: previousActivePath);
+                    if (!syncRes.Success)
+                    {
+                        SetError(syncRes.Message, syncRes.ErrorDetail);
+                        return;
+                    }
+                }
+            }
             RefreshLoaderStatus();
             RefreshInstalledModsList();
         }

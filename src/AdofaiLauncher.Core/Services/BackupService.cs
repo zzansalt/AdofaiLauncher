@@ -179,7 +179,7 @@ public sealed class BackupService
             Directory.CreateDirectory(rollbackDir);
             _paths.EnsureBaseDirectories();
 
-            string[] managedFiles = ["settings.json", "mods-metadata.json", "maps-metadata.json"];
+            string[] managedFiles = ["settings.json", "mods-metadata.json", "maps-metadata.json", Path.Combine("versions", "versions.json")];
             string[] managedDirs = ["instances", "store"];
 
             // Move current live files/dirs into rollback folder.
@@ -189,6 +189,9 @@ public sealed class BackupService
                 if (File.Exists(livePath))
                 {
                     var rbPath = Path.Combine(rollbackDir, fileName);
+                    var rbDir = Path.GetDirectoryName(rbPath);
+                    if (!string.IsNullOrEmpty(rbDir))
+                        Directory.CreateDirectory(rbDir);
                     File.Move(livePath, rbPath, overwrite: true);
                     movedToRollback.Add((livePath, rbPath, false));
                 }
@@ -212,6 +215,9 @@ public sealed class BackupService
                 if (File.Exists(stagedFile))
                 {
                     var livePath = Path.Combine(_paths.DataRoot, fileName);
+                    var liveDir = Path.GetDirectoryName(livePath);
+                    if (!string.IsNullOrEmpty(liveDir))
+                        Directory.CreateDirectory(liveDir);
                     File.Move(stagedFile, livePath, overwrite: true);
                     newlyPlaced.Add((livePath, false));
                 }
@@ -294,9 +300,11 @@ public sealed class BackupService
         AddIfFile(_paths.SettingsFile);
         AddIfFile(_paths.ModsMetadataFile);
         AddIfFile(_paths.MapsMetadataFile);
+        AddIfFile(_paths.VersionsMetadataFile);
         AddDirectoryRecursive(_paths.InstancesDirectory);
         AddDirectoryRecursive(_paths.ModStoreDirectory);
         AddDirectoryRecursive(_paths.MapStoreDirectory);
+        AddDirectoryRecursive(_paths.UmmStoreDirectory);
 
         return items;
     }
@@ -318,5 +326,9 @@ public sealed class BackupService
         var instancesIndexPath = Path.Combine(stagingDir, "instances", "instances.json");
         if (File.Exists(instancesIndexPath))
             _ = JsonStore.LoadOrDefault(instancesIndexPath, SchemaVersions.CurrentInstances, i => i.SchemaVersion, () => new InstancesIndexDocument());
+
+        var versionsMetaPath = Path.Combine(stagingDir, "versions", "versions.json");
+        if (File.Exists(versionsMetaPath))
+            _ = JsonStore.LoadOrDefault(versionsMetaPath, SchemaVersions.CurrentVersions, v => v.SchemaVersion, () => new GameVersionsDocument());
     }
 }

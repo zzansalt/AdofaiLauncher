@@ -170,6 +170,7 @@ public sealed partial class MainViewModel
             _initializing = false;
             RefreshLocalizedBindings();
             ValidateCurrentGamePath();
+            RefreshGameVersions();
             RefreshLoaderStatus();
             RefreshInstalledModsList();
             RefreshInstalledMaps();

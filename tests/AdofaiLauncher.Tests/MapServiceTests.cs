@@ -64,7 +64,7 @@ public sealed class MapServiceTests
         using var ws = new TestWorkspace();
         using var http = new HttpClient();
         var pathService = new GamePathService(ws.Logger);
-        var processService = new GameProcessService(pathService, ws.Logger);
+        using var processService = new GameProcessService(pathService, ws.Logger, pollInterval: TimeSpan.Zero);
         var mapService = new MapService(ws.Paths, processService, http, ws.Logger);
 
         var tufZip = ws.CreateZip("tuf-101.zip", new Dictionary<string, string>
@@ -124,7 +124,7 @@ public sealed class MapServiceTests
         using var ws = new TestWorkspace();
         using var http = new HttpClient();
         var pathService = new GamePathService(ws.Logger);
-        var processService = new GameProcessService(pathService, ws.Logger);
+        using var processService = new GameProcessService(pathService, ws.Logger, pollInterval: TimeSpan.Zero);
         var mapService = new MapService(ws.Paths, processService, http, ws.Logger);
 
         var multiZip = ws.CreateZip("multi-chart.zip", new Dictionary<string, string>
@@ -207,7 +207,7 @@ public sealed class MapServiceTests
         using var ws = new TestWorkspace();
         using var http = new HttpClient();
         var pathService = new GamePathService(ws.Logger);
-        var processService = new GameProcessService(pathService, ws.Logger);
+        using var processService = new GameProcessService(pathService, ws.Logger, pollInterval: TimeSpan.Zero);
         var mapService = new MapService(ws.Paths, processService, http, ws.Logger);
 
         // 1. Direct .adozip file import.
@@ -234,5 +234,30 @@ public sealed class MapServiceTests
         var nestedRes = mapService.ImportExternalZip(outerZip);
         Assert.True(nestedRes.Success);
         Assert.True(File.Exists(mapService.GetMapEntryFullPath(nestedRes.Data!)));
+    }
+
+    [Fact]
+    public void LaunchMap_WhenGameRunningWithoutBridge_DoesNotLeaveStalePendingFile()
+    {
+        using var ws = new TestWorkspace();
+        using var http = new HttpClient();
+        var pathService = new GamePathService(ws.Logger);
+        using var runningProcessService = new GameProcessService(
+            pathService,
+            ws.Logger,
+            externalRunningProbe: () => true,
+            pollInterval: TimeSpan.Zero);
+        var mapService = new MapService(ws.Paths, runningProcessService, http, ws.Logger);
+
+        var chartZip = ws.CreateZip("chart.zip", new Dictionary<string, string>
+        {
+            ["main.adofai"] = """{ "settings": { "song": "No Stale Launch", "author": "Tester" } }"""
+        });
+        var imported = mapService.ImportExternalZip(chartZip);
+        Assert.True(imported.Success);
+
+        var launchRes = mapService.LaunchMap(imported.Data!.Id, ws.FakeGameDir, bridgeInstalled: false);
+        Assert.False(launchRes.Success);
+        Assert.False(File.Exists(ws.Paths.PendingMapLaunchFile));
     }
 }

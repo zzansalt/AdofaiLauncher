@@ -14,6 +14,7 @@ namespace AdofaiLauncher.App;
 public partial class App : Application
 {
     private readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private GameProcessService? _gameProcessService;
 
     public void ApplyTheme(bool isDark)
     {
@@ -59,6 +60,7 @@ public partial class App : Application
 
         var gamePathService = new GamePathService(logger, ReadSteamInstallPathFromRegistry);
         var gameProcessService = new GameProcessService(gamePathService, logger);
+        _gameProcessService = gameProcessService;
         var modLoaderService = new ModLoaderService(gamePathService, paths, _httpClient, logger);
         var bundledCatalog = Path.Combine(AppContext.BaseDirectory, "Resources", "default-mod-catalog.json");
         IModCatalogProvider modCatalogProvider = new JsonModCatalogProvider(_httpClient, bundledCatalog);
@@ -98,6 +100,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _gameProcessService?.Dispose();
         _httpClient.Dispose();
         base.OnExit(e);
     }

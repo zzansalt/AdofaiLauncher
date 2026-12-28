@@ -55,7 +55,9 @@ public sealed class ModService
             .Where(x => x.Key.Length > 0)
             .GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().Item, StringComparer.OrdinalIgnoreCase);
-        var trackedById = metadata.Mods.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
+        var trackedById = metadata.Mods
+            .GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         ModCatalogItem? MatchCatalog(string id, string? displayName)
         {
@@ -513,6 +515,28 @@ public sealed class ModService
         var modsDir = Path.Combine(validation.NormalizedPath, "Mods");
         var folderName = record?.FolderName ?? LauncherPaths.SanitizeSegment(modId);
         var gameModDir = Path.Combine(modsDir, folderName);
+
+        if (!Directory.Exists(gameModDir) && Directory.Exists(modsDir))
+        {
+            foreach (var dir in Directory.GetDirectories(modsDir))
+            {
+                var markerFile = Path.Combine(dir, ManagedMarkerFile);
+                if (File.Exists(markerFile) && File.ReadAllText(markerFile).Trim().Equals(modId, StringComparison.OrdinalIgnoreCase))
+                {
+                    gameModDir = dir;
+                    break;
+                }
+
+                var infoPath = FindInfoJson(dir);
+                var info = infoPath is not null ? ReadUmmModInfo(infoPath) : null;
+                if (!string.IsNullOrWhiteSpace(info?.Id) && info.Id.Equals(modId, StringComparison.OrdinalIgnoreCase))
+                {
+                    gameModDir = dir;
+                    break;
+                }
+            }
+        }
+
         var hasMarker = File.Exists(Path.Combine(gameModDir, ManagedMarkerFile));
 
         if (record is null && !hasMarker)

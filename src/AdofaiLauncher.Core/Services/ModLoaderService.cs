@@ -182,7 +182,7 @@ public sealed class ModLoaderService
             JsonStore.SaveAtomic(manifestPath, manifest);
 
             // Cache deployed UMM files in shared store so per-instance UMM toggling works instantly offline.
-            CacheInstalledUmmFromGame(validation.NormalizedPath, validation.DataDirectoryPath);
+            CacheInstalledUmmFromGame(validation.NormalizedPath, validation.DataDirectoryPath, finalVersion);
 
             var newStatus = GetStatus(validation.NormalizedPath);
             _logger.Info("ModLoader", CoreStrings.T($"{operationName} complete: v{finalVersion}", $"{operationName} 완료: v{finalVersion}"));
@@ -288,12 +288,18 @@ public sealed class ModLoaderService
             return Uninstall(validation.NormalizedPath, isGameRunning: false);
         }
 
-        // Instance wants UMM enabled: deploy from shared store if missing.
+        // Instance wants UMM enabled: deploy from shared store if missing or outdated relative to shared store.
         if (current.State == ModLoaderState.Installed)
         {
             if (!HasCachedUmmStore())
-                CacheInstalledUmmFromGame(validation.NormalizedPath, validation.DataDirectoryPath);
-            return OperationResult<ModLoaderStatus>.Ok(current, CoreStrings.T("UMM is active.", "UMM이 활성화되어 있습니다."));
+            {
+                CacheInstalledUmmFromGame(validation.NormalizedPath, validation.DataDirectoryPath, current.InstalledVersion);
+                return OperationResult<ModLoaderStatus>.Ok(current, CoreStrings.T("UMM is active.", "UMM이 활성화되어 있습니다."));
+            }
+
+            var cachedVersion = ReadCachedStoreUmmVersion();
+            if (!VersionComparer.IsNewerVersion(current.InstalledVersion, cachedVersion))
+                return OperationResult<ModLoaderStatus>.Ok(current, CoreStrings.T("UMM is active.", "UMM이 활성화되어 있습니다."));
         }
 
         if (!HasCachedUmmStore())
@@ -332,7 +338,9 @@ public sealed class ModLoaderService
             File.WriteAllText(doorstopDest, BuildDoorstopConfig(dataFolderName));
             installedRelativeFiles.Add("doorstop_config.ini");
 
-            var version = ReadFileVersion(Path.Combine(targetUmmDir, "UnityModManager.dll")) ?? "cached";
+            var version = ReadCachedStoreUmmVersion()
+                          ?? ReadFileVersion(Path.Combine(targetUmmDir, "UnityModManager.dll"))
+                          ?? "cached";
             var manifestPath = Path.Combine(targetUmmDir, ManifestFileName);
             installedRelativeFiles.Add(Path.GetRelativePath(validation.NormalizedPath, manifestPath));
             JsonStore.SaveAtomic(manifestPath, new UmmLauncherManifest
@@ -353,7 +361,24 @@ public sealed class ModLoaderService
         }
     }
 
-    private void CacheInstalledUmmFromGame(string gameRoot, string dataDir)
+    private string? ReadCachedStoreUmmVersion()
+    {
+        var verFile = Path.Combine(_paths.UmmStoreDirectory, "version.txt");
+        if (File.Exists(verFile))
+        {
+            try
+            {
+                var text = File.ReadAllText(verFile).Trim();
+                if (!string.IsNullOrWhiteSpace(text))
+                    return text;
+            }
+            catch { }
+        }
+
+        return ReadFileVersion(Path.Combine(_paths.UmmStoreDirectory, "UnityModManager", "UnityModManager.dll"));
+    }
+
+    private void CacheInstalledUmmFromGame(string gameRoot, string dataDir, string? versionOverride = null)
     {
         try
         {
@@ -377,6 +402,12 @@ public sealed class ModLoaderService
                     File.Copy(file, Path.Combine(storeUmmDir, name), overwrite: true);
                 }
             }
+
+            var ver = !string.IsNullOrWhiteSpace(versionOverride)
+                ? versionOverride.Trim()
+                : ReadInstalledVersion(ummManagedDir, Path.Combine(ummManagedDir, "UnityModManager.dll"));
+            if (!string.IsNullOrWhiteSpace(ver))
+                File.WriteAllText(Path.Combine(storeRoot, "version.txt"), ver);
         }
         catch { }
     }

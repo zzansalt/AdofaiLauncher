@@ -28,15 +28,21 @@ public sealed class BackupServiceTests
         Directory.CreateDirectory(mapStore);
         File.WriteAllText(Path.Combine(mapStore, "main.adofai"), "MAP_CONTENT");
 
+        Directory.CreateDirectory(ws.Paths.UmmStoreDirectory);
+        File.WriteAllText(Path.Combine(ws.Paths.UmmStoreDirectory, "version.txt"), "0.34.2");
+        File.WriteAllText(ws.Paths.VersionsMetadataFile, """{"schemaVersion":1,"versions":[{"id":"local-test","displayName":"Local Test","installPath":"C:\\Fake"}]}""");
+
         var backupZip = Path.Combine(ws.Root, "backup.zip");
         var exportRes = await backupService.ExportBackupAsync(backupZip, "1.0.0");
         Assert.True(exportRes.Success);
         Assert.True(File.Exists(backupZip));
 
-        // Mutate live data to verify restore brings back the exact snapshot.
+        // Mutate live data to verify restore brings back the exact snapshot (including UMM cache & versions.json).
         settingsService.Save(new LauncherSettings { GamePath = "C:\\OtherPath" });
         Directory.Delete(modStore, recursive: true);
         Directory.Delete(mapStore, recursive: true);
+        File.Delete(Path.Combine(ws.Paths.UmmStoreDirectory, "version.txt"));
+        File.Delete(ws.Paths.VersionsMetadataFile);
 
         var restoreRes = await backupService.RestoreBackupAsync(backupZip, isGameRunning: false);
         Assert.True(restoreRes.Success);
@@ -44,6 +50,8 @@ public sealed class BackupServiceTests
         Assert.Equal(ws.FakeGameDir, settingsService.Load().GamePath);
         Assert.Equal("MOD_BINARY", File.ReadAllText(Path.Combine(modStore, "ModX.dll")));
         Assert.Equal("MAP_CONTENT", File.ReadAllText(Path.Combine(mapStore, "main.adofai")));
+        Assert.Equal("0.34.2", File.ReadAllText(Path.Combine(ws.Paths.UmmStoreDirectory, "version.txt")));
+        Assert.Contains("local-test", File.ReadAllText(ws.Paths.VersionsMetadataFile));
     }
 
     [Fact]
